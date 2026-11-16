@@ -218,3 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Get A project additions
+.venv/
+*.db
+node_modules/
+.idea/
