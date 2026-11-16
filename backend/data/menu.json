@@ -1,0 +1,7 @@
+[
+  {"id": "americano", "name": "Iced Americano", "price_baht": 40},
+  {"id": "iced-latte", "name": "Iced Latte", "price_baht": 45},
+  {"id": "thai-tea", "name": "Thai Milk Tea", "price_baht": 40},
+  {"id": "matcha-latte", "name": "Matcha Latte", "price_baht": 50},
+  {"id": "cocoa", "name": "Iced Cocoa", "price_baht": 40}
+]
