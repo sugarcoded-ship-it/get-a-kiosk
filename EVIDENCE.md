@@ -79,6 +79,51 @@
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
 
+### Staff login
+
+Shared setup for L1–L6: a fresh temporary database seeded with `python seed.py` data, so `staff_sessions` starts empty and the only staff account is the test account admin / admin.
+
+#### L1 — Correct login creates an 8-hour session
+- Behaviour being checked: staff can log in with the right username and password, and the session lasts 8 hours.
+- Expected outcome, written before AI-generated test code: `POST /staff/login` with admin / admin returns 200 with a non-empty `token` and `username` "admin". `staff_sessions` then has exactly 1 row: that token, username admin, and `expires_at` exactly 8 hours after `created_at`. `GET /staff/me` with `Authorization: Bearer <token>` returns 200 with username "admin".
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_correct_login_creates_8_hour_session` — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: 200 with token and username admin, exactly 1 session row with expires_at − created_at = 8 h, and /staff/me returned admin.
+- Correction and rerun, if needed: None needed.
+
+#### L2 — Wrong password is rejected
+- Behaviour being checked: a known username with the wrong password cannot log in.
+- Expected outcome, written before AI-generated test code: `POST /staff/login` with admin / wrong-password returns 401 with detail "Invalid username or password", the response has no token, and `staff_sessions` still has 0 rows.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_wrong_password_rejected` — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: 401 "Invalid username or password", no token in the response, 0 session rows.
+- Correction and rerun, if needed: None needed.
+
+#### L3 — Unknown username is rejected with the same message
+- Behaviour being checked: a username that doesn't exist cannot log in, and the error doesn't reveal whether the username exists.
+- Expected outcome, written before AI-generated test code: `POST /staff/login` with ghost / admin returns 401 with exactly the same detail as L2, "Invalid username or password", and `staff_sessions` still has 0 rows.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_unknown_username_rejected_with_same_message` — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: 401 with exactly the same body as the wrong-password response, 0 session rows.
+- Correction and rerun, if needed: None needed.
+
+#### L4 — Staff endpoint without a valid token is rejected
+- Behaviour being checked: staff-only endpoints refuse requests that aren't logged in.
+- Expected outcome, written before AI-generated test code: `GET /staff/me` with no `Authorization` header returns 401. With `Authorization: Bearer made-up-token` it also returns 401. `staff_sessions` is unchanged (0 rows).
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_staff_endpoint_without_valid_token_rejected[no-header]` and `[made-up-token]` — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: both returned 401, 0 session rows.
+- Correction and rerun, if needed: None needed.
+
+#### L5 — Token stops working after logout
+- Behaviour being checked: logging out ends the session.
+- Expected outcome, written before AI-generated test code: after logging in as admin, `POST /staff/logout` with that token returns 200 and its row is removed from `staff_sessions`. `GET /staff/me` with the same token then returns 401. Logging out again with the same, now unknown, token still returns 200 (logout always succeeds) and changes nothing.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_token_rejected_after_logout` — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: logout 200 and the row was deleted, /staff/me with the old token 401, second logout 200 with nothing changed.
+- Correction and rerun, if needed: None needed. Check that the test can fail: temporarily stopped logout from deleting the row → this test failed; restored the code → passed again.
+
+#### L6 — Expired token is rejected and removed
+- Behaviour being checked: a session stops working 8 hours after login and its expired row is deleted.
+- Expected outcome, written before AI-generated test code: log in as admin, then set the test clock forward. At 7 h 59 min after login, `GET /staff/me` still returns 200 and the row is still there. At exactly 8 h after login (or later), it returns 401 and that token's row is deleted from `staff_sessions`. No other session rows are changed.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_expired_token_rejected_and_removed` (fake clock in place of `utc_now()`) — run `pytest -v` in backend/ (2026-11-18: 30 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed: 200 at login + 7 h 59 min with both rows still there; 401 at exactly + 8 h, the old row deleted and the newer session row unchanged.
+- Correction and rerun, if needed: None needed. Check that the test can fail: temporarily changed the expiry check from `>=` to `>` (still valid at exactly 8 h) → this test failed; restored the code → 30 passed.
 
 ### [Check name]
 - Behaviour being checked: [rule or user task]
