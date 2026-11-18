@@ -21,11 +21,43 @@ def health():
 
 @app.get("/menu")
 def menu():
+    """Drinks ordered by category then name, each with its available variants.
+
+    Drinks with no available variant are left out.
+    """
     conn = connect()
     try:
         rows = conn.execute(
-            "SELECT id, name, price_baht FROM menu_items WHERE available = 1 ORDER BY rowid"
+            """
+            SELECT i.id AS item_id, i.name, i.name_th, i.category,
+                   v.id AS variant_id, v.temperature, v.size, v.price_baht
+            FROM menu_items i
+            JOIN menu_variants v ON v.menu_item_id = i.id
+            WHERE v.available = 1
+            ORDER BY i.category, i.name, i.id, v.id
+            """
         ).fetchall()
     finally:
         conn.close()
-    return [dict(row) for row in rows]
+
+    drinks: dict[str, dict] = {}
+    for row in rows:
+        drink = drinks.setdefault(
+            row["item_id"],
+            {
+                "id": row["item_id"],
+                "name": row["name"],
+                "name_th": row["name_th"],
+                "category": row["category"],
+                "variants": [],
+            },
+        )
+        drink["variants"].append(
+            {
+                "id": row["variant_id"],
+                "temperature": row["temperature"],
+                "size": row["size"],
+                "price_baht": row["price_baht"],
+            }
+        )
+    return list(drinks.values())

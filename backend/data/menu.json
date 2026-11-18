@@ -1,7 +1,765 @@
-[
-  {"id": "americano", "name": "Iced Americano", "price_baht": 40},
-  {"id": "iced-latte", "name": "Iced Latte", "price_baht": 45},
-  {"id": "thai-tea", "name": "Thai Milk Tea", "price_baht": 40},
-  {"id": "matcha-latte", "name": "Matcha Latte", "price_baht": 50},
-  {"id": "cocoa", "name": "Iced Cocoa", "price_baht": 40}
-]
+{
+  "_note": "Transcribed from the GET A menu board photos (18 Nov 2026). All 45 drinks. Prices exactly as on the board. Milk Tea, Milk Green Tea, Classic Tea and Italian Soda are assumed ICED only, and no BLENDED options are listed, until confirmed with the shop. Toppings are not included (out of scope for now).",
+  "items": [
+    {
+      "id": "milk-tea",
+      "name": "Milk Tea",
+      "name_th": "ชานมไต้หวัน",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "cappuccino-milk-tea",
+      "name": "Cappuccino Milk Tea",
+      "name_th": "ชานมคาปูชิโน่",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "mocha-milk-tea",
+      "name": "Mocha Milk Tea",
+      "name_th": "ชานมมอคค่า",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "cocoa-milk-tea",
+      "name": "Cocoa Milk Tea",
+      "name_th": "ชานมโกโก้",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "caramel-milk-tea",
+      "name": "Caramel Milk Tea",
+      "name_th": "ชานมคาราเมล",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "taro-milk-tea",
+      "name": "Taro Milk Tea",
+      "name_th": "ชานมเผือก",
+      "category": "Milk Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "milk-green-tea",
+      "name": "Milk Green Tea",
+      "name_th": "ชาเขียวนม",
+      "category": "Milk Green Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "cappuccino-milk-green-tea",
+      "name": "Cappuccino Milk Green Tea",
+      "name_th": "ชาเขียวคาปูชิโน",
+      "category": "Milk Green Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "mocha-milk-green-tea",
+      "name": "Mocha Milk Green Tea",
+      "name_th": "ชาเขียวมอคค่า",
+      "category": "Milk Green Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "caramel-milk-green-tea",
+      "name": "Caramel Milk Green Tea",
+      "name_th": "ชาเขียวคาราเมล",
+      "category": "Milk Green Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "taro-milk-green-tea",
+      "name": "Taro Milk Green Tea",
+      "name_th": "ชาเขียวเผือก",
+      "category": "Milk Green Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "black-tea",
+      "name": "Black Tea",
+      "name_th": "ชาดำ",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 20
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 25
+        }
+      ]
+    },
+    {
+      "id": "green-tea",
+      "name": "Green Tea",
+      "name_th": "ชาเขียว",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 20
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 25
+        }
+      ]
+    },
+    {
+      "id": "lemon-tea",
+      "name": "Lemon Tea",
+      "name_th": "ชามะนาว",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "honey-lemon-tea",
+      "name": "Honey Lemon Tea",
+      "name_th": "ชาน้ำผึ้งมะนาว",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "blue-lemon-tea",
+      "name": "Blue Lemon Tea",
+      "name_th": "ชาบลูเลมอน",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "strawberry-tea",
+      "name": "Strawberry Tea",
+      "name_th": "ชาสตอเบอร์รี่",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "punch-tea",
+      "name": "Punch Tea",
+      "name_th": "ชาพั้นช์",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "yoghurt-tea",
+      "name": "Yoghurt Tea",
+      "name_th": "ชาโยเกิร์ต",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "green-apple-tea",
+      "name": "Green Apple Tea",
+      "name_th": "ชาแอปเปิ้ลเขียว",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "kiwi-tea",
+      "name": "Kiwi Tea",
+      "name_th": "ชากีวี",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "lychee-tea",
+      "name": "Lychee Tea",
+      "name_th": "ชาลิ้นจี่",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "plum-tea",
+      "name": "Plum Tea",
+      "name_th": "ชาบ๊วย",
+      "category": "Classic Tea",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "M",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "americano",
+      "name": "Americano",
+      "name_th": "อเมริกาโน่",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "espresso",
+      "name": "Espresso",
+      "name_th": "เอสเปรสโซ่",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 40
+        }
+      ]
+    },
+    {
+      "id": "cappuccino",
+      "name": "Cappuccino",
+      "name_th": "คาปูชิโน่",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 35
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 40
+        }
+      ]
+    },
+    {
+      "id": "latte",
+      "name": "Latte",
+      "name_th": "ลาเต้",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 35
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 40
+        }
+      ]
+    },
+    {
+      "id": "caramel-latte",
+      "name": "Caramel Latte",
+      "name_th": "คาราเมลลาเต้",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 40
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 45
+        }
+      ]
+    },
+    {
+      "id": "mocha",
+      "name": "Mocha",
+      "name_th": "มอคค่า",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 40
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 45
+        }
+      ]
+    },
+    {
+      "id": "matcha",
+      "name": "Matcha",
+      "name_th": "ชาเขียวมัทฉะ",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "matcha-latte",
+      "name": "Matcha Latte",
+      "name_th": "ชาเขียวนมมัทฉะ",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 35
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 40
+        }
+      ]
+    },
+    {
+      "id": "thai-tea",
+      "name": "Thai Tea",
+      "name_th": "ชาไทย",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "cocoa",
+      "name": "Cocoa",
+      "name_th": "โกโก้",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 30
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "ovaltine",
+      "name": "Ovaltine",
+      "name_th": "โอวัลติน",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 20
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "twinings-tea",
+      "name": "Twinings Tea",
+      "name_th": "ทไวนิงส์",
+      "category": "Coffee & Cocoa",
+      "variants": [
+        {
+          "temperature": "HOT",
+          "size": "ONE",
+          "price_baht": 25
+        },
+        {
+          "temperature": "ICED",
+          "size": "ONE",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "lemon-soda",
+      "name": "Lemon Soda",
+      "name_th": "มะนาวโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "honey-lemon-soda",
+      "name": "Honey Lemon Soda",
+      "name_th": "น้ำผึ้งมะนาวโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 35
+        }
+      ]
+    },
+    {
+      "id": "blue-lemon-soda",
+      "name": "Blue Lemon Soda",
+      "name_th": "บลูเลมอนโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "strawberry-soda",
+      "name": "Strawberry Soda",
+      "name_th": "สตอเบอร์รี่โซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "punch-soda",
+      "name": "Punch Soda",
+      "name_th": "พั้นช์โซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "yoghurt-soda",
+      "name": "Yoghurt Soda",
+      "name_th": "โยเกิร์ตโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "green-apple-soda",
+      "name": "Green Apple Soda",
+      "name_th": "แอปเปิ้ลเขียวโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "kiwi-soda",
+      "name": "Kiwi Soda",
+      "name_th": "กีวีโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "lychee-soda",
+      "name": "Lychee Soda",
+      "name_th": "ลิ้นจี่โซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    },
+    {
+      "id": "plum-soda",
+      "name": "Plum Soda",
+      "name_th": "บ๊วยโซดา",
+      "category": "Italian Soda",
+      "variants": [
+        {
+          "temperature": "ICED",
+          "size": "L",
+          "price_baht": 30
+        }
+      ]
+    }
+  ]
+}
