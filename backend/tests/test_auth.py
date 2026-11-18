@@ -1,4 +1,4 @@
-"""Staff login tests (EVIDENCE.md checks L1–L8). Each test uses its own temporary SQLite DB via GETA_DB."""
+"""Staff login tests (EVIDENCE.md checks SL-N, SL-R, SL-B, SL-A). Each test uses its own temporary SQLite DB via GETA_DB."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -70,7 +70,7 @@ def _bearer(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-# --- L1 ------------------------------------------------------------------------
+# --- SL-N: normal ---------------------------------------------------------------
 
 
 def test_correct_login_creates_8_hour_session(client):
@@ -94,7 +94,7 @@ def test_correct_login_creates_8_hour_session(client):
     assert me.json() == {"username": "admin"}
 
 
-# --- L2, L3 --------------------------------------------------------------------
+# --- SL-R: rejected -------------------------------------------------------------
 
 
 def test_wrong_password_rejected(client):
@@ -116,7 +116,7 @@ def test_unknown_username_rejected_with_same_message(client):
     assert _sessions() == []
 
 
-# --- L4 ------------------------------------------------------------------------
+# --- SL-A: access ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -131,7 +131,7 @@ def test_staff_endpoint_without_valid_token_rejected(client, headers):
     assert _sessions() == []
 
 
-# --- L5 ------------------------------------------------------------------------
+# --- SL-A: access (logout) ------------------------------------------------------
 
 
 def test_token_rejected_after_logout(client):
@@ -149,7 +149,7 @@ def test_token_rejected_after_logout(client):
     assert _sessions() == []
 
 
-# --- L6 ------------------------------------------------------------------------
+# --- SL-B: boundary (expiry) ----------------------------------------------------
 
 
 def test_expired_token_rejected_and_removed(client, clock):
@@ -171,7 +171,7 @@ def test_expired_token_rejected_and_removed(client, clock):
     assert _sessions() == [newer_row]
 
 
-# --- L7 ------------------------------------------------------------------------
+# --- SL-R + SL-B: login attempt limit -------------------------------------------
 
 
 def _fail_logins(client, times, username="admin"):
@@ -211,7 +211,7 @@ def test_unknown_username_is_blocked_the_same_way(client, clock):
     assert _sessions() == []
 
 
-# --- L8 ------------------------------------------------------------------------
+# --- SL-B: what the limit must not affect ---------------------------------------
 
 
 def test_correct_login_resets_failed_count(client):
