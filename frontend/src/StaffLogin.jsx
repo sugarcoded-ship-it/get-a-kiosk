@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { login, UnauthorizedError } from './staffApi.js'
+import { login, TooManyAttemptsError, UnauthorizedError } from './staffApi.js'
 
 // Simple version of the mockup: works first, polish later.
 export default function StaffLogin({ onLoggedIn }) {
@@ -16,11 +16,9 @@ export default function StaffLogin({ onLoggedIn }) {
       const name = await login(username, password)
       onLoggedIn(name)
     } catch (err) {
-      setError(
-        err instanceof UnauthorizedError
-          ? 'Invalid username or password'
-          : 'Cannot reach the server. Is the API running?',
-      )
+      if (err instanceof UnauthorizedError) setError('Invalid username or password')
+      else if (err instanceof TooManyAttemptsError) setError(err.message)
+      else setError('Cannot reach the server. Is the API running?')
       setPending(false)
     }
   }

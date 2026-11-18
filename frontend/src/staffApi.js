@@ -3,6 +3,8 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const TOKEN_KEY = 'geta.staffToken'
 
 export class UnauthorizedError extends Error {}
+// Login refused because of too many wrong attempts (HTTP 429). The message comes from the server.
+export class TooManyAttemptsError extends Error {}
 
 export function getToken() {
   try {
@@ -51,6 +53,10 @@ export async function login(username, password) {
     body: JSON.stringify({ username, password }),
   })
   if (res.status === 401) throw new UnauthorizedError('Invalid username or password')
+  if (res.status === 429) {
+    const body = await res.json().catch(() => ({}))
+    throw new TooManyAttemptsError(body.detail ?? 'Too many attempts. Try again in a few minutes.')
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const data = await res.json()
   saveToken(data.token)

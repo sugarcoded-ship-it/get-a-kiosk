@@ -1,4 +1,4 @@
-"""Staff login tests (EVIDENCE.md checks L1–L6). Each test uses its own temporary SQLite DB via GETA_DB."""
+"""Staff login tests (EVIDENCE.md checks L1–L8). Each test uses its own temporary SQLite DB via GETA_DB."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,6 +10,7 @@ from app.db import connect
 from app.main import app
 
 INVALID_LOGIN = "Invalid username or password"
+TOO_MANY_ATTEMPTS = "Too many attempts. Try again in a few minutes."
 
 
 class FakeClock:
@@ -23,6 +24,14 @@ class FakeClock:
 
     def advance(self, delta: timedelta):
         self.now += delta
+
+
+@pytest.fixture(autouse=True)
+def reset_login_limit():
+    """The failed-login count lives in memory, so clear it so tests can't affect each other."""
+    auth._failed_logins.clear()
+    yield
+    auth._failed_logins.clear()
 
 
 @pytest.fixture
@@ -160,3 +169,70 @@ def test_expired_token_rejected_and_removed(client, clock):
     clock.advance(timedelta(minutes=1))
     assert client.get("/staff/me", headers=_bearer(old_token)).status_code == 401
     assert _sessions() == [newer_row]
+
+
+# --- L7 ------------------------------------------------------------------------
+
+
+def _fail_logins(client, times, username="admin"):
+    for _ in range(times):
+        response = _login(client, username=username, password="wrong-password")
+        assert response.status_code == 401
+        assert response.json() == {"detail": INVALID_LOGIN}
+
+
+def test_repeated_wrong_logins_block_username_for_3_minutes(client, clock):
+    _fail_logins(client, 5)
+
+    # 6th attempt, with the CORRECT password: blocked.
+    blocked = _login(client)
+    assert blocked.status_code == 429
+    assert blocked.json() == {"detail": TOO_MANY_ATTEMPTS}
+
+    # Trying again during the block doesn't make it longer: the block still ends
+    # 3 minutes after the 5th wrong attempt, not 3 minutes after this one.
+    clock.advance(timedelta(minutes=2, seconds=59))
+    assert _login(client).status_code == 429
+    assert _sessions() == []
+
+    clock.advance(timedelta(seconds=1))
+    unblocked = _login(client)
+    assert unblocked.status_code == 200
+    assert unblocked.json()["token"]
+    assert len(_sessions()) == 1
+
+
+def test_unknown_username_is_blocked_the_same_way(client, clock):
+    _fail_logins(client, 5, username="ghost")
+
+    blocked = _login(client, username="ghost", password="admin")
+    assert blocked.status_code == 429
+    assert blocked.json() == {"detail": TOO_MANY_ATTEMPTS}
+    assert _sessions() == []
+
+
+# --- L8 ------------------------------------------------------------------------
+
+
+def test_correct_login_resets_failed_count(client):
+    _fail_logins(client, 4)
+    assert _login(client).status_code == 200
+
+    _fail_logins(client, 4)  # would be 8 in total, but only 4 in a row
+    assert _login(client).status_code == 200
+
+
+def test_block_does_not_affect_other_usernames_or_existing_sessions(client):
+    token = _login(client).json()["token"]
+    rows_before = _sessions()
+
+    _fail_logins(client, 5)
+    assert _login(client).status_code == 429
+
+    other = _login(client, username="ghost", password="wrong-password")
+    assert other.status_code == 401
+
+    me = client.get("/staff/me", headers=_bearer(token))
+    assert me.status_code == 200
+    assert me.json() == {"username": "admin"}
+    assert _sessions() == rows_before

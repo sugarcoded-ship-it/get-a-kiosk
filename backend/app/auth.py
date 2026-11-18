@@ -5,6 +5,7 @@ expires SESSION_LIFETIME after login. The frontend sends that token back as
 `Authorization: Bearer <token>`.
 """
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
@@ -16,6 +17,18 @@ from app.security import hash_password, verify_password
 
 SESSION_LIFETIME = timedelta(hours=8)
 INVALID_LOGIN = "Invalid username or password"
+
+# Login attempt limit: after MAX_FAILED_LOGINS wrong logins in a row for one username,
+# that username can't log in for LOGIN_BLOCK. Kept in memory, so a server restart resets it.
+MAX_FAILED_LOGINS = 5
+LOGIN_BLOCK = timedelta(minutes=3)
+TOO_MANY_ATTEMPTS = "Too many attempts. Try again in a few minutes."
+_MAX_TRACKED_USERNAMES = 10_000  # stops the dict growing forever if someone tries endless usernames
+
+# username -> {"failures": wrong logins in a row, "blocked_until": datetime or None}
+_failed_logins: dict[str, dict] = {}
+# Requests can run at the same time, so only one at a time may change _failed_logins.
+_failed_logins_lock = threading.Lock()
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 
@@ -40,6 +53,35 @@ def _dummy_hash() -> str:
     return hash_password(secrets.token_urlsafe(16))
 
 
+def _blocked_until(username: str, now: datetime) -> datetime | None:
+    """When this username's block ends, or None if it isn't blocked. Forgets finished blocks."""
+    with _failed_logins_lock:
+        entry = _failed_logins.get(username)
+        if entry is None or entry["blocked_until"] is None:
+            return None
+        if now >= entry["blocked_until"]:
+            del _failed_logins[username]  # block is over: start counting from zero again
+            return None
+        return entry["blocked_until"]
+
+
+def _record_failed_login(username: str, now: datetime) -> None:
+    with _failed_logins_lock:
+        if username not in _failed_logins and len(_failed_logins) >= _MAX_TRACKED_USERNAMES:
+            # Too many usernames tracked: forget the ones that aren't blocked right now.
+            for name in [n for n, e in _failed_logins.items() if e["blocked_until"] is None]:
+                del _failed_logins[name]
+        entry = _failed_logins.setdefault(username, {"failures": 0, "blocked_until": None})
+        entry["failures"] += 1
+        if entry["failures"] >= MAX_FAILED_LOGINS:
+            entry["blocked_until"] = now + LOGIN_BLOCK
+
+
+def _clear_failed_logins(username: str) -> None:
+    with _failed_logins_lock:
+        _failed_logins.pop(username, None)
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -47,6 +89,18 @@ class LoginRequest(BaseModel):
 
 @router.post("/login")
 def login(body: LoginRequest):
+    now = utc_now()
+    blocked_until = _blocked_until(body.username, now)
+    if blocked_until is not None:
+        # Checked before the password, so even the right password is refused while blocked.
+        # Attempts during the block are not counted, so they don't make it longer.
+        retry_after = max(1, int((blocked_until - now).total_seconds()))
+        raise HTTPException(
+            status_code=429,
+            detail=TOO_MANY_ATTEMPTS,
+            headers={"Retry-After": str(retry_after)},
+        )
+
     conn = connect()
     try:
         row = conn.execute(
@@ -56,13 +110,15 @@ def login(body: LoginRequest):
         password_ok = verify_password(body.password, row["password_hash"] if row else _dummy_hash())
         if row is None or not password_ok:
             # Same message for both cases, and nothing is written to the database.
+            # Unknown usernames are counted too, so the limit doesn't reveal which ones exist.
+            _record_failed_login(body.username, now)
             raise HTTPException(
                 status_code=401,
                 detail=INVALID_LOGIN,
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        now = utc_now()
+        _clear_failed_logins(body.username)  # a correct login resets the count
         expires_at = now + SESSION_LIFETIME
         token = secrets.token_urlsafe(32)
         # Clean up every expired session while we are here. Comparing these strings

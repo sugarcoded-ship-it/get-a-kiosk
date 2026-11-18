@@ -125,6 +125,27 @@ Shared setup for L1–L6: a fresh temporary database seeded with `python seed.py
 - Actual result: Passed: 200 at login + 7 h 59 min with both rows still there; 401 at exactly + 8 h, the old row deleted and the newer session row unchanged.
 - Correction and rerun, if needed: None needed. Check that the test can fail: temporarily changed the expiry check from `>=` to `>` (still valid at exactly 8 h) → this test failed; restored the code → 30 passed.
 
+#### L7 — Repeated wrong logins block that username for 3 minutes
+- Behaviour being checked: password guessing is limited. After 5 wrong logins in a row for a username, that username cannot log in for 3 minutes, even with the right password.
+- Expected outcome, written before AI-generated test code: 5 logins as admin with a wrong password each return 401 "Invalid username or password". The 6th attempt, using the correct password admin / admin, returns 429 "Too many attempts. Try again in a few minutes." and no token. Trying again during the block doesn't make it longer. With the test clock at 2 min 59 s after the 5th wrong attempt, admin / admin still returns 429. At 3 min after it, admin / admin returns 200 with a token. No session row is created while blocked. An unknown username (ghost) behaves the same way: 5 wrong attempts, then 429. That way the limit doesn't reveal which usernames exist.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_repeated_wrong_logins_block_username_for_3_minutes` and `::test_unknown_username_is_blocked_the_same_way` (fake clock) — run `pytest -v` in backend/ (2026-11-18: 34 passed, 1 warning — the httpx deprecation warning that was already there). Manual: on /staff, enter a wrong password 5 times; the 6th try shows "Too many attempts. Try again in a few minutes." in the red box, not "Cannot reach the server".
+- Actual result: Automated: passed. 5 × 401 "Invalid username or password", then 429 "Too many attempts. Try again in a few minutes." with the correct password; still 429 at + 2 min 59 s with 0 session rows; 200 with a token and 1 row at + 3 min. ghost: 5 × 401, then 429, 0 rows. Manual browser check (2026-11-18, localhost): ghost with wrong passwords 123, 1234, … → after 5 tries the red box showed "Too many attempts. Try again in a few minutes."; admin / admin still logged in straight away (other usernames not blocked, as in L8). admin with a wrong password 5 times → admin / admin was then refused with the same message. The unblock after 3 minutes was checked only by the automated test, not by hand.
+- Correction and rerun, if needed: None needed. Check that the tests can fail: temporarily set the limit to 6 wrong tries → 3 tests failed; restored the code → 34 passed.
+
+#### L8 — The login limit doesn't affect anything else
+- Behaviour being checked: the limit only counts wrong attempts in a row for one username, and it never logs out someone who is already logged in.
+- Expected outcome, written before AI-generated test code: 4 wrong admin logins, then a correct one (200), then 4 more wrong ones: no block, because the correct login resets the count, so admin / admin still returns 200. While admin is blocked, a different username is not blocked: ghost with a wrong password still gets 401, not 429. While admin is blocked, a token from an earlier admin login still works: `GET /staff/me` returns 200 and its session row is unchanged.
+- Test reference and command, or manual steps: `backend/tests/test_auth.py::test_correct_login_resets_failed_count` and `::test_block_does_not_affect_other_usernames_or_existing_sessions` — run `pytest -v` in backend/ (2026-11-18: 34 passed, 1 warning — the httpx deprecation warning that was already there)
+- Actual result: Passed. 4 wrong, then correct (200), then 4 wrong, then correct (200): no block. While admin was blocked (429), ghost with a wrong password got 401, and the earlier admin token still got 200 from /staff/me with its session row unchanged.
+- Correction and rerun, if needed: None needed. Check that the test can fail: temporarily stopped a correct login from resetting the count → test_correct_login_resets_failed_count failed; restored the code → 34 passed.
+
+#### L9 — Staff pages work in the browser
+- Behaviour being checked: a staff member can log in, stay logged in, and log out using the real pages, and any rejected token sends them back to the login page.
+- Expected outcome, written before AI-generated test code: (written as a checklist before the manual test) 1. /staff shows the login page with empty Username and Password fields. 2. admin / wrong password, submitted with Enter, shows the red box "Invalid username or password". 3. ghost / admin shows the same message. 4. admin / admin shows the staff home with "Signed in as admin". 5. Refreshing the page keeps me signed in (the saved token is checked with GET /staff/me). 6. Log out returns to the login page, and refreshing stays on login. 7. "← Customer menu" opens the customer menu, which looks the same as before. 8. Changing the saved `geta.staffToken` in DevTools → Application → Local Storage to any other value and refreshing returns to the login page.
+- Test reference and command, or manual steps: manual. Terminal 1: `cd backend`, `.venv\Scripts\Activate.ps1`, `uvicorn app.main:app --reload`. Terminal 2: `cd frontend`, `npm run dev`. Open http://localhost:5173/staff and follow steps 1–8. Before the manual test (2026-11-18), `npm run lint` and `npm run build` passed, and a real server on a temporary DB answered the browser's CORS preflight for the `Authorization` header.
+- Actual result: 2026-11-18, localhost: all 8 steps behaved as expected.
+- Correction and rerun, if needed: None needed.
+
 ### [Check name]
 - Behaviour being checked: [rule or user task]
 - Expected outcome, written before AI-generated test code: [concrete result]
@@ -139,6 +160,18 @@ Shared setup for L1–L6: a fresh temporary database seeded with `python seed.py
 - What I inspected: [part of my work or an AI suggestion I reviewed]
 - My decision and reason: [what I accepted, corrected, rejected or changed; why]
 - Supporting evidence: [check or observation supporting that decision]
+
+### Chaiyanun
+- My technical contribution:
+  - Staff login: `POST /staff/login`, `/staff/logout`, `GET /staff/me`, a reusable `require_staff` check for staff-only endpoints, 8-hour sessions, and a login attempt limit; 11 backend tests (L1–L8); the staff login page and a placeholder staff home.
+- References:
+  - Staff login: `backend/app/auth.py`, `backend/tests/test_auth.py`, `frontend/src/staffApi.js`, `frontend/src/Staff*.jsx`; commits 7c62150, 78000ca and the login-limit commit. Built on Earth's `security.py`, staff tables and test account (not changed by me).
+- What I inspected:
+  - Staff login: the AI's plan before any code; the real `pytest` output after each step; deliberate breaks that showed the tests fail when the code is wrong; the pages in my own browser (L9). I questioned why blocking `ghost` didn't block `admin` (intended: the count is per username).
+- My decision and reason:
+  - Staff login: added a login attempt limit (AI-suggested for deployment), because the login page is public and `admin` is easy to guess. I chose a 3-minute block instead of 5 so we can test it ourselves; per username rather than per device, because campus Wi-Fi shares IP addresses; and kept in memory, so there's no schema change in Earth's area. Code and tests went in one commit, so only tested code was committed.
+- Supporting evidence:
+  - Staff login: L1–L9; `pytest -v` → 34 passed (2026-11-18).
 
 ## AI use
 - Tools used: [names]
