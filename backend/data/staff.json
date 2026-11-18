@@ -1,0 +1,6 @@
+{
+  "_note": "TEST account for local development only. Never use these credentials in production.",
+  "staff": [
+    {"username": "admin", "password": "admin"}
+  ]
+}
