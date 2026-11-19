@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useState } from 'react'
+import { clearSavedToken, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
+import { Cup, Logo, PAGE } from './ui.jsx'
+
+const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
+// Which step is the "current" one for each status (steps before it are done).
+const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
+const POLL_MS = 5000
+
+function Shell({ children }) {
+  return (
+    <main className={PAGE}>
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+        {children}
+      </div>
+    </main>
+  )
+}
+
+function Message({ children }) {
+  return (
+    <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-700">
+      {children}
+    </p>
+  )
+}
+
+function goHome() {
+  window.location.assign('/')
+}
+
+// ---------- Mock payment gateway ----------
+function PaymentScreen({ order, token, onResult }) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  const ref = `GA-${String(order.order_number).padStart(4, '0')}`
+
+  async function pay(result) {
+    setPending(true)
+    setError(null)
+    try {
+      onResult(await payOrder(token, result))
+    } catch {
+      setError('Could not reach the server. Please try again.')
+      setPending(false)
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#161D2B] font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-white">
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={goHome} className="font-semibold">
+            Cancel
+          </button>
+          <span className="text-sm font-bold uppercase tracking-wider text-white/80">
+            Mock payment gateway
+          </span>
+          <span className="w-12" />
+        </div>
+
+        <p className="mt-5 rounded-xl bg-[#F5EAD3] p-3 text-center text-sm font-bold uppercase text-[#7A5A12]">
+          Test mode · No real money is moved
+        </p>
+
+        <div className="mt-4 rounded-[24px] bg-white p-5 text-center text-[#161D2B]">
+          <p className="text-[#5B6475]">Pay to</p>
+          <p className="text-xl font-bold">Get A kiosk</p>
+          <p className="mt-2 text-5xl font-extrabold">{order.total_baht.toFixed(2)} ฿</p>
+          <div className="mx-auto mt-4 flex h-44 w-44 items-center justify-center rounded-[18px] border border-[#E3E6EC]">
+            <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+              <rect x="6" y="6" width="34" height="34" rx="4" fill="none" stroke="#2B3040" strokeWidth="6" />
+              <rect x="16" y="16" width="14" height="14" fill="#2B3040" />
+              <rect x="80" y="6" width="34" height="34" rx="4" fill="none" stroke="#2B3040" strokeWidth="6" />
+              <rect x="90" y="16" width="14" height="14" fill="#2B3040" />
+              <rect x="6" y="80" width="34" height="34" rx="4" fill="none" stroke="#2B3040" strokeWidth="6" />
+              <rect x="16" y="90" width="14" height="14" fill="#2B3040" />
+              {[[52, 14], [60, 30], [48, 48], [70, 54], [86, 62], [58, 70], [76, 86], [96, 92], [50, 96], [64, 104]].map(
+                ([x, y]) => (
+                  <rect key={`${x}-${y}`} x={x} y={y} width="8" height="8" fill="#2B3040" />
+                ),
+              )}
+            </svg>
+          </div>
+          <p className="mt-2 text-sm text-[#5B6475]">Sample QR — scanning it does nothing</p>
+          <div className="mt-3 border-t border-[#E3E6EC] pt-3 text-left text-sm text-[#5B6475]">
+            Ref {ref}
+          </div>
+        </div>
+
+        <div className="mt-auto space-y-3 pt-8">
+          {error && <Message>{error}</Message>}
+          <p className="text-center text-sm text-white/80">Choose what the “bank” answers:</p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => pay('success')}
+            className="w-full rounded-[20px] bg-[#7BAE87] p-4 text-lg font-bold text-[#10261A] disabled:opacity-50"
+          >
+            Simulate payment success
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => pay('failure')}
+            className="w-full rounded-[20px] border-2 border-[#E9A9A0] p-4 text-lg font-bold text-[#F3B8B0] disabled:opacity-50"
+          >
+            Simulate payment failure
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+// ---------- Payment failed ----------
+function FailedScreen({ order, onRetry }) {
+  return (
+    <Shell>
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#F4E4E1] text-5xl text-[#A33B2A]">
+          ✕
+        </div>
+        <h1 className="mt-6 text-[28px] font-extrabold">Payment didn’t go through</h1>
+        <p className="mt-3 text-[#6E6257]">
+          Order #{order.order_number} was <strong className="text-[#241A12]">not</strong> sent to the
+          shop and no money was taken.
+        </p>
+      </div>
+      <div className="space-y-3">
+        <button
+          type="button"
+          onClick={onRetry}
+          className="w-full rounded-[20px] bg-[#2B1D14] p-4 text-lg font-bold text-white"
+        >
+          Try again
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            clearSavedToken()
+            goHome()
+          }}
+          className="w-full rounded-[20px] border border-[#E7DED2] bg-white p-4 text-lg font-bold"
+        >
+          Start a new order
+        </button>
+      </div>
+    </Shell>
+  )
+}
+
+// ---------- Collected ----------
+function CollectedScreen({ order }) {
+  const seen = new Set()
+  const cups = order.items.filter((i) => !seen.has(i.name) && seen.add(i.name))
+  return (
+    <Shell>
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#E3EDE5] text-5xl text-[#4A6B52]">
+          ✓
+        </div>
+        <h1 className="mt-6 text-[30px] font-extrabold">Enjoy, {order.customer_name}!</h1>
+        <p className="mt-2 text-[#6E6257]">
+          Queue #{order.queue_number} · Order #{order.order_number} collected
+        </p>
+        <div className="mt-4 flex gap-1">
+          {cups.map((i) => (
+            <div key={i.name} className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F3E9D8]">
+              <Cup category={i.category} size={36} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          clearSavedToken()
+          goHome()
+        }}
+        className="w-full rounded-[20px] bg-[#2B1D14] p-4 text-lg font-bold text-white"
+      >
+        Order again
+      </button>
+      <p className="mt-3 text-center text-sm text-[#6E6257]">The saved order is cleared from this browser</p>
+    </Shell>
+  )
+}
+
+// ---------- Paid / making / ready ----------
+function QueueScreen({ order }) {
+  const ready = order.status === 'READY'
+  const current = STEP_INDEX[order.status] ?? 0
+  const names = order.items.map((i) => i.name).join(', ')
+  return (
+    <Shell>
+      <div className="flex items-center justify-between">
+        <span className="text-lg font-extrabold">Hi {order.customer_name}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold text-[#4A6B52]">
+          <span className="h-2 w-2 rounded-full bg-[#4A6B52]" /> Live updates
+        </span>
+      </div>
+
+      <section
+        className={`mt-5 rounded-[24px] p-5 text-center text-white ${ready ? 'bg-[#4A6B52]' : 'bg-[#2B1D14]'}`}
+      >
+        <p className="text-sm font-bold uppercase tracking-wider text-white/80">
+          {ready ? 'Ready for pickup' : 'Your queue number'}
+        </p>
+        <p className="text-[72px] font-extrabold leading-none">#{order.queue_number}</p>
+        <p className="mt-2 text-xl font-bold">
+          {ready ? `${order.customer_name}, your drinks are ready!` : order.status === 'PREPARING' ? 'Making your drinks' : 'Paid — in the queue'}
+        </p>
+        <div className="mt-4 flex justify-between border-t border-dashed border-white/40 pt-3 text-sm text-white/90">
+          <span>
+            Order #{order.order_number} · {order.customer_name}
+          </span>
+          <span className="ml-2 truncate text-right">{ready ? 'Show this at the counter' : names}</span>
+        </div>
+      </section>
+
+      <ol className="mt-4 flex justify-between rounded-[20px] border border-[#E7DED2] bg-white p-4">
+        {STEPS.map((label, i) => {
+          const done = i < current
+          const active = i === current
+          const color = ready ? '#4A6B52' : '#2B1D14'
+          return (
+            <li key={label} className="flex flex-1 flex-col items-center gap-1 text-sm">
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-full border-2 text-white"
+                style={{
+                  borderColor: done || active ? color : '#E7DED2',
+                  background: done ? color : 'transparent',
+                }}
+              >
+                {done ? '✓' : ''}
+              </span>
+              <span className={active ? 'font-bold' : 'text-[#6E6257]'}>{label}</span>
+            </li>
+          )
+        })}
+      </ol>
+
+      {ready ? (
+        <p className="mt-4 rounded-[20px] bg-[#E6EFE8] p-4 font-semibold text-[#2F4A37]">
+          Head to the Get A kiosk and tell staff your number and name.
+        </p>
+      ) : (
+        <p className="mt-4 rounded-[20px] border border-[#E7DED2] bg-white p-4 text-[#6E6257]">
+          <span className="mr-2 text-2xl font-extrabold text-[#8A5A2B]">{order.orders_ahead ?? 0}</span>
+          {order.orders_ahead === 1 ? 'order' : 'orders'} ahead of you. We’ll show it here the moment it’s
+          ready.
+        </p>
+      )}
+    </Shell>
+  )
+}
+
+// Shows one order, found by the token in the address (/order/<token>). No login.
+export default function OrderStatus({ token }) {
+  const [order, setOrder] = useState(null)
+  const [state, setState] = useState('loading') // loading | ok | notfound | error
+  const [retrying, setRetrying] = useState(false) // "Try again" after a failed payment
+
+  const load = useCallback(
+    () =>
+      fetchOrder(token)
+        .then((data) => {
+          setOrder(data)
+          setState('ok')
+        })
+        .catch((err) => {
+          // A failed refresh must not wipe an order that is already on screen.
+          setState((s) => (s === 'ok' ? s : err instanceof OrderNotFoundError ? 'notfound' : 'error'))
+        }),
+    [token],
+  )
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  // Live updates while the order is in the shop's hands.
+  const status = order?.status
+  useEffect(() => {
+    if (!['PAID', 'PREPARING', 'READY'].includes(status)) return undefined
+    const id = setInterval(() => {
+      if (!document.hidden) load()
+    }, POLL_MS)
+    return () => clearInterval(id)
+  }, [status, load])
+
+  if (state === 'loading')
+    return (
+      <Shell>
+        <Logo />
+        <p className="mt-6 text-[#6E6257]">Loading your order…</p>
+      </Shell>
+    )
+  if (state === 'notfound')
+    return (
+      <Shell>
+        <Logo />
+        <div className="mt-6 space-y-4">
+          <Message>Order not found. Check your link.</Message>
+          <a href="/" className="block text-center underline">
+            ← Back to menu
+          </a>
+        </div>
+      </Shell>
+    )
+  if (state === 'error')
+    return (
+      <Shell>
+        <Logo />
+        <div className="mt-6">
+          <Message>Cannot reach the server. Is the API running?</Message>
+        </div>
+      </Shell>
+    )
+
+  const handleResult = (updated) => {
+    setOrder(updated)
+    setRetrying(false)
+  }
+
+  if (order.status === 'PENDING_PAYMENT' || (order.status === 'PAYMENT_FAILED' && retrying))
+    return <PaymentScreen order={order} token={token} onResult={handleResult} />
+  if (order.status === 'PAYMENT_FAILED')
+    return <FailedScreen order={order} onRetry={() => setRetrying(true)} />
+  if (order.status === 'COLLECTED') return <CollectedScreen order={order} />
+  if (order.status === 'CANCELLED')
+    return (
+      <Shell>
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <h1 className="text-[26px] font-extrabold">Sorry, we can’t make this order</h1>
+          <p className="mt-2 text-[#6E6257]">Please ask the shop, or start a new order.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            clearSavedToken()
+            goHome()
+          }}
+          className="w-full rounded-[20px] bg-[#2B1D14] p-4 text-lg font-bold text-white"
+        >
+          Start a new order
+        </button>
+      </Shell>
+    )
+  return <QueueScreen order={order} />
+}

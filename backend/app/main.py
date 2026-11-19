@@ -4,9 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import router as staff_router
 from app.db import connect
+from app.orders import router as orders_router
 
 app = FastAPI(title="Get A API")
 app.include_router(staff_router)
+app.include_router(orders_router)
 
 app.add_middleware(
     CORSMiddleware,

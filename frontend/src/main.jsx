@@ -1,13 +1,17 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import OrderPage from './OrderPage.jsx'
+import OrderStatus from './OrderStatus.jsx'
 import StaffApp from './StaffApp.jsx'
 
-// Tiny router (no extra library): addresses starting with /staff show the staff pages,
-// everything else shows the customer menu.
-const isStaff = window.location.pathname.startsWith('/staff')
+// Tiny router (no extra library): /staff... shows the staff pages, /order/<token> shows one
+// customer's order status, everything else shows the customer menu and ordering page.
+const path = window.location.pathname
+const orderMatch = path.match(/^\/order\/([^/]+)\/?$/)
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>{isStaff ? <StaffApp /> : <App />}</StrictMode>,
-)
+let page = <OrderPage />
+if (path.startsWith('/staff')) page = <StaffApp />
+else if (orderMatch) page = <OrderStatus token={decodeURIComponent(orderMatch[1])} />
+
+createRoot(document.getElementById('root')).render(<StrictMode>{page}</StrictMode>)
