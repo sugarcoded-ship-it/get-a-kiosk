@@ -1,0 +1,79 @@
+# CI: runs backend tests and frontend lint/build on every PR into main
+# and on every push to main. Job names `backend` and `frontend` are used
+# as required status checks in branch protection, so don't rename them.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Only allow the workflow to read the repo contents (least privilege).
+permissions:
+  contents: read
+
+# A new push to the same PR (or branch) cancels the run that is still in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Get the repository code.
+      - uses: actions/checkout@v5
+
+      # Python 3.13 matches the local backend/.venv. Cache pip downloads by requirements.txt.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      # Install the pinned backend dependencies (uvloop installs fine on Linux).
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # Run the tests. Each test seeds its own temp SQLite DB via GETA_DB, so no
+      # seed step, .env or secrets are needed. GETA_DB here is only a safety net
+      # so nothing ever writes a geta.db into the checkout.
+      - name: Run tests
+        env:
+          GETA_DB: ${{ runner.temp }}/ci-test.db
+        run: pytest -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      # Get the repository code.
+      - uses: actions/checkout@v5
+
+      # Node 24 matches local dev and satisfies Vite 8 (needs ^20.19 or >=22.12).
+      # Cache npm downloads keyed on package-lock.json.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Clean install exactly what package-lock.json specifies.
+      - name: Install dependencies
+        run: npm ci
+
+      # Lint with oxlint.
+      - name: Lint
+        run: npm run lint
+
+      # Production build with Vite.
+      - name: Build
+        run: npm run build
