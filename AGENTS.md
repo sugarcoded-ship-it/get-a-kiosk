@@ -1,19 +1,64 @@
 # Repository instructions
 
 ## Project context
-[Brief purpose and chosen stack. Refer to README.md for product details.]
+- Get A: a drink-shop kiosk web app. Customers order and (simulated) pay without logging in; shop staff log in to run the order queue. Product details: README.md.
+- Stack: FastAPI + SQLite (built-in `sqlite3`, no ORM) backend in `backend/`; React + Vite + Tailwind CSS frontend in `frontend/`.
+- Versions: Python 3.13 and Node 24 (npm 11), the same locally and in CI.
+- Windows: `requirements.txt` pins `uvloop`, which has no Windows support, so `pip install -r requirements.txt` may fail there; install the other packages without it or ask the team.
 
 ## Relevant files
-- [Path]: [its role]
-- [Path]: [its role]
+- `backend/app/main.py`: FastAPI app, CORS, `GET /health`, `GET /menu`.
+- `backend/app/auth.py`: staff login/logout, `GET /staff/me`, `require_staff` dependency, session length and login attempt limit, `utc_now()` (the only clock read, replaced in tests).
+- `backend/app/db.py`: database connection (`GETA_DB` overrides the path), foreign keys on.
+- `backend/app/security.py`: password hashing (PBKDF2-SHA256).
+- `backend/app/schema.sql`: all tables and constraints (menu, variants, staff, sessions, orders, order items).
+- `backend/seed.py`: creates tables and loads `backend/data/menu.json` and `backend/data/staff.json`.
+- `backend/tests/test_setup.py`: schema, seed and menu tests.
+- `backend/tests/test_auth.py`: staff login tests (EVIDENCE.md SL-N, SL-R, SL-B, SL-A).
+- `frontend/src/main.jsx`: picks customer pages or `/staff` pages.
+- `frontend/src/App.jsx`: customer menu page.
+- `frontend/src/StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx`, `staffApi.js`: staff pages and staff API helpers.
+- `.github/workflows/ci.yml`: CI for backend tests and frontend lint/build.
+- `README.md`, `PLAN.md`, `EVIDENCE.md`: project documents written by the team.
 
 ## Change boundaries
-[What the assistant may change, what it must preserve, and when it should ask.]
+- May change: code and tests for the step currently being worked on in PLAN.md.
+- Must preserve:
+  - Prices and totals come from the server only; never hard-code prices in the frontend.
+  - Existing behaviour checked in EVIDENCE.md (all tests in `backend/tests/` must keep passing).
+  - CI job names `backend` and `frontend` (used as required status checks).
+  - `utc_now()` as the single clock read, so time can be controlled in tests.
+  - Every staff-only endpoint uses `Depends(require_staff)`; customer endpoints (`/menu`, ordering, own order status) need no login. `/staff/login` and `/staff/logout` are public by design.
+  - Payment stays simulated: no real payment gateway, API keys or card data.
+  - No secrets in code. The only credentials in the repo are the local test account in `data/staff.json` (admin / admin, local testing only).
+  - All time logic (sessions, login block, paid_at, daily queue date) uses `utc_now()`; never call `datetime.now()` directly.
+- Ask first before:
+  - Changing `schema.sql`, `seed.py`, `data/*.json` or the test account.
+  - Changing or removing an existing test, or an expected outcome in EVIDENCE.md.
+  - Adding a new dependency.
+- Do not run git commands that change anything (add, commit, push, merge, rebase, reset, stash, switch); the team does all git work. Read-only commands (status, log, diff, show) are fine.
+- Do not edit the Markdown documents unless asked; the team writes them.
+- [other boundaries]
 
 ## Commands
-- Run: [actual command]
-- Test: [actual command]
+- Run:
+  - Backend (one command per line; Windows PowerShell 5 doesn't support `&&`):
+    - `cd backend`
+    - Activate the venv: Windows `.venv\Scripts\Activate.ps1`, macOS `source .venv/bin/activate`
+    - `python seed.py`
+    - `uvicorn app.main:app --reload`
+  - Frontend: `cd frontend && npm run dev`
+- Test:
+  - Backend: `cd backend && pytest -v`
+  - Frontend: `cd frontend && npm run lint && npm run build`
 
 ## Working and review expectations
-[How the assistant should use PLAN.md, keep changes reviewable, and report
-checks, failures and uncertainty for human review.]
+- Read PLAN.md first and work on one step at a time; propose a plan before writing code and wait for approval.
+- Expected outcomes in EVIDENCE.md are written by the team before tests; write tests against them, not the other way round.
+- Keep each change small and focused on one step, so it can be reviewed in one pull request.
+- After each change, run the test commands and report the real output (number passed/failed, any errors).
+- Report failures, skipped checks and anything uncertain plainly; do not claim something works without a check.
+- Point out when the code and PLAN.md or EVIDENCE.md no longer match.
+- For each behaviour, test a normal case, a rejected case and a boundary case.
+- After a rejected action, check that stored data is unchanged (row counts and status before = after), not only the error code.
+- Use a fake `utc_now()` (monkeypatch) for anything time-based; never `sleep` in tests.

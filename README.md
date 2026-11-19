@@ -1,22 +1,80 @@
-# [Project name]
+# Get A: drink self-order kiosk
 
 ## Team and purpose
-- Members: [names, student IDs and GitHub usernames]
-- Intended users and problem: [who needs this and why]
+- Members:
 
+  | Name                        | Student ID | GitHub |
+  |-----------------------------|------------|---|
+  | Natthakul Yikusung          | 6680972    | `sugarcoded-ship-it` |
+  | Waranyu Chunhachatcharachai | 6681376    | `Earthwaranyu` |
+  | Chaiyanun Sakulsaowapakkul  | 6681299    | `chaiyanunSaku` |
+  | Pakawun   Jindawut          | 6681453    | `Pakawun` |
+
+- Intended users and problem:
+  - **Customers** of Get A, a drink shop. They order and pay at a self-order kiosk in the shop, without creating an account, and get a queue number to collect their drink.
+  - **Shop staff** log in to see paid orders in queue order and prepare them.
+  - **Problem:** at busy times, one staff member has to take orders, handle payment and make drinks at the same time. Customers wait in line just to order, and spoken orders (option, size, sweetness) can be misheard. The kiosk lets customers enter their own order and pay, so staff can focus on making drinks from a clear list.
 ## Core workflow and scope
-- Feature 1: [what the user can do]
-- Feature 2: [how it connects to feature 1]
-- Important behaviour rules: [conditions the application must respect]
-- Simulations and exclusions: [what is simulated or outside your scope]
+- Feature 1: a customer (no login) picks drinks from the menu (temperature, size, sweetness, quantity), enters a pickup name, pays through a simulated payment and gets a queue number.
+- Feature 2: logged-in shop staff see paid orders in a queue and move each one Start → Done → Collected (or "Can't make"); the customer's status page follows each change.
+- Supporting: staff login (8-hour sessions, login attempt limit) protects every shop action.
+- Important behaviour rules:
+  - Prices come only from the server (`backend/data/menu.json` → SQLite); the server calculates totals.
+  - Pickup name: 1–20 characters after trimming; quantity 1–10 per item; sweetness 0 / 25 / 50 / 100 %.
+  - Order statuses: PENDING_PAYMENT, PAYMENT_FAILED, PAID, PREPARING, READY, COLLECTED, CANCELLED; staff can only move an order one step forward.
+  - A queue number is given only when payment succeeds, in the order payments complete; numbers restart each day (Bangkok date).
+  - Staff session lasts 8 hours; 5 wrong logins in a row for one username block it for 3 minutes.
+- Simulations and exclusions:
+  - Payment is simulated ("Simulate payment success" / "Simulate payment failure"); no real payment gateway.
+  - Staff accounts are seeded; there is no sign-up.
+  - Toppings are not included; some drinks are assumed iced-only until confirmed with the shop (see `_note` in `menu.json`).
+  - No menu editing or availability switch in the app: menu changes mean editing `menu.json` and re-running `seed.py`; `available` can only be changed in the database.
+  - No staff roles: one shared shop account.
+  - No refunds, receipts or printing ("Can't make" only marks the order CANCELLED).
+  - No BLENDED drinks are listed yet (the schema allows them).
 
 ## Setup, run and test
-- Runtime versions and dependencies: [what is needed]
-- Install: [commands and any configuration steps]
-- Run: [commands and how to open/use the application]
-- Test: [commands]
-- Sample data/test accounts: [how to load or use them, if applicable]
+- Runtime versions and dependencies:
+  - Python 3.13, Node 24 (npm 11), SQLite (Python built-in `sqlite3`).
+  - Backend: FastAPI 0.163.1, uvicorn 0.54.0, pydantic 2.14.3, pytest 9.2.0 (full list: `backend/requirements.txt`).
+  - Frontend: React 19.3, Vite 8.3, Tailwind CSS 4.3, oxlint 1.90 (`frontend/package.json`).
+- Install:
+  ```
+  cd backend
+  python -m venv .venv
+  source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+  pip install -r requirements.txt
+  python seed.py                   # creates backend/geta.db with the menu and test account
+
+  cd ../frontend
+  npm ci
+  ```
+- Run (two terminals):
+  - Backend: `cd backend`, activate `.venv`, `uvicorn app.main:app --reload` → http://localhost:8000
+  - Frontend: `cd frontend`, `npm run dev` → customer menu at http://localhost:5173, staff pages at http://localhost:5173/staff
+  - Optional: `GETA_DB` sets the database file; `VITE_API_URL` sets the API address (default `http://localhost:8000`).
+- Test:
+  - Backend: `cd backend && pytest -v`
+  - Frontend: `cd frontend && npm run lint && npm run build`
+  - CI (`.github/workflows/ci.yml`) runs both on every pull request into `main`.
+- Sample data/test accounts:
+  - `python seed.py` loads 45 drinks (80 priced variants) and the local test staff account **admin / admin**. Safe to rerun.
+  - Test account is for local testing only.
 
 ## Reused work and limitations
-- Libraries, starter templates, code and assets: [sources and what you changed]
-- Known limitations: [what users should know]
+- Libraries, starter templates, code and assets:
+  - Vite React starter template (`npm create vite`). Changed: added Tailwind CSS v4 (`@tailwindcss/vite` in `vite.config.js`, `index.css` holds only `@import "tailwindcss"`); replaced the demo `App.jsx` with the menu page that loads `/menu` from the API; added `/staff` pages (`StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx`, `staffApi.js`) and a path check in `main.jsx`; set the page title to "Get A" and added the Plus Jakarta Sans font in `index.html`; removed the demo styles and images (no `App.css` or `src/assets/`). `frontend/README.md` is still the template's.
+  - Tailwind CSS v4, FastAPI, uvicorn, pytest (see versions above).
+  - Font: Plus Jakarta Sans (Google Fonts).
+  - Menu items and prices transcribed from the Get A menu board photos (18 Nov 2026).
+  - [other sources]
+- Known limitations:
+  - Ordering, payment, queue and order-status features are not built yet; the customer page only lists the menu and the staff home is a placeholder.
+  - The login attempt limit is kept in memory, so restarting the server resets it.
+  - `seed.py` always creates the admin / admin test account; it must not be used outside local testing.
+  - The schema has no migration step: an old `backend/geta.db` may need to be deleted and re-seeded.
+  - CORS only allows `http://localhost:5173`.
+  - The staff session token is kept in the browser's localStorage, so the shop device should not be shared with customers.
+  - `seed.py` never deletes drinks that are removed from `menu.json` (old orders may reference them).
+  - `backend/requirements.txt` pins `uvloop`, which does not install on Windows (see AGENTS.md).
+  - No deployment setup (HTTPS, production database, production CORS); local use only.

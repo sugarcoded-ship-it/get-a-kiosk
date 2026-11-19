@@ -1,15 +1,57 @@
 # Implementation plan
 
 ## First workflow
-[What the user will do, from input to result]
+- Customer: opens the menu → picks drinks (temperature, size, sweetness, quantity) → enters a pickup name → pays (simulated) → sees a queue number and order status.
+- Shop: logs in → sees paid orders in the queue → Start → Done → Collected → the customer's status page shows Making, Ready for pickup, Enjoy.
+- Rejected path: a failed payment never gets a queue number and never reaches the shop queue.
 
 ## Steps
-1. [Specific change, relevant component and how you will check it]
-2. [Next specific change and check]
-[Add only the further steps your workflow needs.]
+| # | Change | Component | Check | Status |
+|---|---|---|---|---|
+| 1 | Backend skeleton, SQLite schema, seed script, `GET /health`, `GET /menu` | `backend/app/`, `seed.py` | `test_setup.py` | Done (a5c6257) |
+| 2 | Frontend lists the menu from the API | `frontend/src/App.jsx` | Manual: menu shows at http://localhost:5173 | Done (dbb0be3) |
+| 3 | Real shop menu with variants, orders and order items schema, test staff account | `schema.sql`, `data/menu.json`, `data/staff.json`, `seed.py` | `test_setup.py` (S1) | Done (e1ad39c) |
+| 4 | Staff login, logout, `/staff/me`, `require_staff`, 8 h sessions | `backend/app/auth.py` | `test_auth.py` (SL-N, SL-R, SL-B, SL-A) | Done (b0d1dcb) |
+| 5 | Staff login page and placeholder staff home | `frontend/src/Staff*.jsx`, `staffApi.js` | Manual SL-M | Done (0f4a861) |
+| 6 | Login attempt limit (5 wrong → 3 min block) | `auth.py`, `StaffLogin.jsx` | `test_auth.py`, SL-M | Done (fb3ce94) |
+| 7 | CI: backend tests, frontend lint/build on PRs | `.github/workflows/ci.yml` | CI run on PR #4 | Done (db4ad73) |
+| 8 | Create order: server checks items and calculates total; status PENDING_PAYMENT | `POST /orders` in `backend/app/orders.py` (new router, included in `main.py`); tests in `backend/tests/test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Not started |
+| 9 | Simulated payment success/failure; queue number on success | `POST /orders/{ref}/pay` with `{"result": "success" \| "failure"}` in `orders.py`; queue number from `utc_now()` → Bangkok date; tests in `test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Not started |
+| 10 | Customer order page: cart, name, pay, status | `GET /orders/{ref}` in `orders.py`; `frontend/src/OrderPage.jsx`, `OrderStatus.jsx`, `orderApi.js`; `/order/...` path in `main.jsx` *(suggested)* | F1-A, M1 | Not started |
+| 11 | Staff queue and order history endpoints (staff only) | `GET /staff/queue`, `GET /staff/orders` in `backend/app/staff_orders.py` with `Depends(require_staff)`; tests in `backend/tests/test_staff_orders.py` *(suggested)* | F2-N, F2-B, F2-A | Not started |
+| 12 | Status changes: Start, Done, Collected, Can't make (one step forward only) | `POST /staff/orders/{id}/start`, `/done`, `/collect`, `/cancel` in `staff_orders.py`; one conditional `UPDATE … WHERE status = ?` so two tabs can't both succeed *(suggested)* | F2-N, F2-R, F2-B | Not started |
+| 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ queue/history calls in `staffApi.js`) | M1 | Not started |
+| 14 | Full walkthrough on phone + laptop | whole app | M1 | Not started |
 
 ## Plan review
-[What you changed or confirmed in the suggested plan, and why]
+- [What the AI suggested for this plan]
+- What we changed or confirmed, and why:
+  - **Real menu instead of placeholder:** replaced the placeholder menu (5 drinks, one price
+    each) with all 45 drinks from the real Get A board (80 price options) and
+    temperature/size variants, because a kiosk for a real shop must show what the shop
+    actually sells, and user feedback on a fake menu would not be meaningful.
+  - **No price formulas:** dropped the "Large = +5 THB" rule. Each option stores the exact
+    board price, because the real prices don't follow one rule.
+  - **Toppings left out for now:** the shop has 6 toppings (5–10 THB), but we kept them out
+    of scope to finish the core workflow first.
+  - **Simulated payment:** checkout uses a mock gateway (success/fail), because real payment
+    needs a merchant account and is outside the course scope.
+  - **Queue number restarts daily:** based on the Bangkok date of payment, with timestamps
+    stored in UTC, so numbers stay short and don't reset at the wrong time.
+  - **One shop account, no roles:** the shop is small, so roles would add complexity
+    without helping the workflow. Sessions expire after 8 hours (about one shift).
+  - **Test staff account changed from `barista` to `admin`:** [reason]
+  - **Login attempt limit added (AI-suggested):** block set to 3 minutes instead of 5 so the
+    team can test it in reasonable time. It's counted per username, not per device, and
+    kept in memory (see Chaiyanun's entry in EVIDENCE.md).
+  - **CI added:** backend tests and frontend lint/build must pass on every PR before
+    merging, so a broken change can't reach main unnoticed.
 
 ## Progress and revisions
-[Completed steps, remaining work and important changes to the approach]
+- 2026-11-16: steps 1–2 done.
+- 2026-11-18: steps 3–6 done.
+- 2026-11-19: step 7 done; PR #3 (staff login) and #4 (CI) merged; `pytest -v` → 34 passed.
+- Remaining: steps 8–14.
+- Revisions:
+  - 2026-11-19: EVIDENCE.md F1-N, F1-B and M1 examples changed from the placeholder menu (Iced Latte 45 ฿ + Thai Milk Tea 40 ฿ = 85 ฿) to real `menu.json` drinks, Latte · Iced × 1 (40 ฿) + Milk Tea · Iced · L × 2 (60 ฿) = 100 ฿, before steps 8–9 are built; S1 rewritten for the real schema (6 tables, 45 items, 80 variants, admin). Decided by [who].
+  - [other changes to the approach]

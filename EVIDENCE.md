@@ -6,29 +6,30 @@
 
 #### S1 — Database setup and constraints
 - Behaviour being checked: seeding creates all tables safely and the database rejects clearly invalid data.
-- Expected outcome, written before AI-generated test code: after `python seed.py` there are 5 tables (menu_items, staff_users, staff_sessions, orders, order_items), 5 menu items and 1 shop account; running seed again keeps 5 and 1; inserting status 'BOGUS', quantity 0, an empty or whitespace-only customer_name, or an order item with an unknown menu item raises an integrity error.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Expected outcome, written before AI-generated test code: after `python seed.py` there are 6 tables (menu_items, menu_variants, staff_users, staff_sessions, orders, order_items), 45 menu items with 80 variants and 1 staff account `admin` whose password is stored hashed; running seed again keeps 45, 80 and 1 and does not reset a variant's `available` flag; an integrity error is raised for a variant with temperature other than HOT/ICED/BLENDED, size other than ONE/M/L, or a duplicate drink + temperature + size; an order with status 'BOGUS', an empty, whitespace-only or 21-character customer_name, a queue number without a queue date, or the same queue number twice on one date; an order item with sweetness 30, quantity 0 or 11, or an unknown variant. A 20-character name, quantity 10 with sweetness 25, and the same queue number on different dates are accepted. `GET /menu` returns 45 drinks ordered by category then name with exact prices (e.g. Latte Hot 35 ฿ / Iced 40 ฿, Milk Tea Iced M 25 ฿ / L 30 ฿).
+- Test reference and command, or manual steps: `backend/tests/test_setup.py`, run with `pytest -v` in backend/: `test_seed_creates_all_tables`, `test_seed_loads_menu_items_and_variants`, `test_seeding_twice_does_not_duplicate_menu`, `test_seeding_does_not_overwrite_availability`, `test_seed_loads_hashed_admin_staff_password`, `test_invalid_variant_rejected` (WARM-ONE, HOT-XL, HOT-ONE), `test_invalid_order_rejected` (status-bogus, name-empty, name-whitespace, name-21-chars, queue-number-without-date), `test_customer_name_of_20_chars_allowed`, `test_same_queue_number_on_same_date_rejected`, `test_same_queue_number_on_different_dates_allowed`, `test_invalid_order_item_rejected` (sweetness-30, quantity-0, quantity-11), `test_valid_order_item_allowed`, `test_order_item_with_unknown_variant_rejected`, `test_get_menu_variant_prices`, `test_get_menu_ordered_by_category_then_name`
+- Actual result: passed (2026-11-19, 34 passed in total, 23 of them S1; 1 warning: StarletteDeprecationWarning about httpx in the test client).
+- Correction and rerun, if needed: the menu was changed to the real shop menu with variants (e1ad39c), so this expected outcome was rewritten on 2026-11-19. Before, it said 5 tables, 5 menu items, 1 "shop" account, and an order item with an unknown menu item. [who decided and why]. Not tested yet, so not claimed here: price ≥ 0, available is 0 or 1, unique customer_token, totals ≥ 0, queue_number > 0, and `GET /menu` hiding unavailable variants.
 
 ### Feature 1 - Ordering and simulated payment
 
 #### F1-N — Feature 1: normal case
 - Behaviour being checked: A customer orders drinks, enters a pickup name, pays through the mock gateway and receives a queue number. 
-- Expected outcome, written before AI-generated test code: customer "Natt" orders Latte · Iced × 1 (45 ฿) and Thai Milk Tea · Iced × 1 (40 ฿); the order is saved as PENDING_PAYMENT with total 85 ฿ and no queue number; after "Simulate payment success" the order becomes PAID, gets the next queue number (e.g. #12 if the last paid order was #11) and records paid_at; the status page shows "#12 — Paid, in the queue" with the items and the name Natt.  
-- Actual result: Pending.
-- Correction and return, if needed: Pending.
+- Expected outcome, written before AI-generated test code: customer "Natt" orders Latte · Iced × 1, 50% sweet (40 ฿) and Milk Tea · Iced · L × 2, 25% sweet (2 × 30 = 60 ฿); the order is saved as PENDING_PAYMENT with total 100 ฿ and no queue number; after "Simulate payment success" the order becomes PAID, gets the next queue number (e.g. #12 if the last paid order was #11) and records paid_at; the status page shows "#12 — Paid, in the queue" with the items and the name Natt.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
 
 #### F1-R — Feature 1: rejected action
 - Behaviour being checked: failed payments and invalid orders never reach the shop.
-- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; creating an order with an empty or whitespace-only name, quantity 0, no items, or an unknown menu item is rejected with a 4xx error and no order is saved.
+- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; creating an order with an empty or whitespace-only name, a 21-character name (after trimming), quantity 0 or 11, sweetness 30 (only 0 / 25 / 50 / 100 allowed), no items, an unknown menu variant, or a variant with available = 0 is rejected with a 4xx error, and the orders and order_items tables are unchanged (same row count as before).
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
 
 #### F1-B — Feature 1: boundary / interaction
 - Behaviour being checked: the server calculates the total itself, and queue numbers follow the order in which payments complete.
-- Expected outcome, written before AI-generated test code: if the client sends a wrong price or total (e.g. 1 ฿ for a Latte), the saved total is still calculated from menu prices (45 + 40 = 85 ฿); if order A is created before order B but B is paid first, B gets #n and A gets #n+1; paying the same order twice does not change its queue number or create a second one.
+- Expected outcome, written before AI-generated test code: if the client sends a wrong price or total (e.g. 1 ฿ for a Latte), the saved total is still calculated from menu prices (40 + 2 × 30 = 100 ฿); if order A is created before order B but B is paid first, B gets #n and A gets #n+1; paying the same order twice does not change its queue number or create a second one. Accepted boundaries: a 20-character name, quantity 10, and the name "  Natt  " saved as "Natt". Daily reset, with a fake `utc_now()`: an order paid at 2026-11-20T16:59:00Z (23:59 Bangkok, 20 Nov) gets #n with queue_date 2026-11-20; the next order paid at 2026-11-20T17:00:00Z (00:00 Bangkok, 21 Nov) gets #1 with queue_date 2026-11-21; an order paid at 2026-11-21T00:00:00Z (UTC midnight, 07:00 Bangkok) gets #2, not #1.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
@@ -65,7 +66,7 @@
 
 #### F2-A — Feature 2: access
 - Behaviour being checked: only a logged-in shop account can use the shop pages.
-- Expected outcome, written before AI-generated test code: logging in as "shop" with the correct password creates a session and opens the queue; a wrong password shows "Invalid username or password" and creates no session; without a session, or after Log out, the queue, history and status-change endpoints return 401 and the old session token no longer works.
+- Expected outcome, written before AI-generated test code: logging in as the test account admin / admin creates a session and opens the queue; a wrong password shows "Invalid username or password" and creates no session; without a session, or after Log out, the queue, history and status-change endpoints return 401 and the old session token no longer works.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
@@ -74,7 +75,7 @@
 
 #### M1 — Full workflow on the website
 - Behaviour being checked: one customer and the shop complete a full order in the browser, plus one failed payment.
-- Expected outcome, written before AI-generated test code: on a phone, a customer orders Latte · Iced × 1 and Thai Milk Tea · Iced × 1 (85 ฿), pays with "Simulate payment success" and sees a queue number; on a laptop, the shop logs in, sees the order in "To make", presses Start, Done and Collected, and the customer's page changes to Making, Ready and "Enjoy"; a second order paid with "Simulate payment failure" shows "Payment didn't go through", never appears in the queue, and appears in the order history as PAYMENT_FAILED.
+- Expected outcome, written before AI-generated test code: on a phone, a customer orders Latte · Iced × 1 (50% sweet) and Milk Tea · Iced · L × 2 (25% sweet), total 100 ฿, pays with "Simulate payment success" and sees a queue number; on a laptop, the shop logs in, sees the order in "To make", presses Start, Done and Collected, and the customer's page changes to Making, Ready and "Enjoy"; a second order paid with "Simulate payment failure" shows "Payment didn't go through", never appears in the queue, and appears in the order history as PAYMENT_FAILED.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
@@ -117,13 +118,6 @@ Setup for every check: a fresh test database with the local test account admin /
 - Test reference and command, or manual steps: Terminal 1: `cd backend`, `.venv\Scripts\Activate.ps1`, `uvicorn app.main:app --reload`. Terminal 2: `cd frontend`, `npm run dev`. Open http://localhost:5173/staff and try each step.
 - Actual result: 2026-11-18, localhost: every step behaved as expected (ghost, then admin, were blocked after 5 tries). The unblock after 3 minutes was only checked by the automated test.
 - Correction and rerun, if needed: none needed.
-
-### [Check name]
-- Behaviour being checked: [rule or user task]
-- Expected outcome, written before AI-generated test code: [concrete result]
-- Test reference and command, or manual steps: [how to repeat the check]
-- Actual result: [what happened]
-- Correction and rerun, if needed: [change and subsequent result]
 
 ## Member contributions
 ### [Student name — each member writes their own entry]
