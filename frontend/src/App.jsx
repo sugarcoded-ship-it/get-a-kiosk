@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 // Prices come from the backend (data/menu.json -> SQLite). Never hard-code them here.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+import { API_URL } from './apiBase.js'
 
  const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
 

@@ -1,5 +1,5 @@
 // Staff login API helpers. The session token is kept in localStorage (shop tablet, 8-hour expiry).
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+import { API_URL } from './apiBase.js'
 const TOKEN_KEY = 'geta.staffToken'
 
 export class UnauthorizedError extends Error {}
