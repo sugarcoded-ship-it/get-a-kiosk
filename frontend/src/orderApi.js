@@ -1,6 +1,6 @@
 // Customer API helpers. No login: the order's random token (customer_token) is the only key.
 // Prices always come from the backend; nothing is hard-coded here.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+import { API_URL } from './apiBase.js'
 
 export class OrderNotFoundError extends Error {}
 
