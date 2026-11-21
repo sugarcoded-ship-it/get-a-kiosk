@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { clearSavedToken, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
+import {
+  clearSavedToken,
+  fetchOrder,
+  getSavedToken,
+  OrderNotFoundError,
+  payOrder,
+} from './orderApi.js'
 import { Cup, Logo, PAGE } from './ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
@@ -289,6 +295,15 @@ export default function OrderStatus({ token }) {
     }, POLL_MS)
     return () => clearInterval(id)
   }, [status, load])
+
+  // Forget the saved token once this order can't be followed any more: the server doesn't know it
+  // (e.g. the database was re-seeded) or it is finished (COLLECTED / CANCELLED). Otherwise the menu
+  // keeps offering a dead or finished "View your current order" link. Only when the saved token is
+  // this one: opening some other link must not erase a different, still-active saved order.
+  const finished = status === 'COLLECTED' || status === 'CANCELLED'
+  useEffect(() => {
+    if ((state === 'notfound' || finished) && getSavedToken() === token) clearSavedToken()
+  }, [state, finished, token])
 
   if (state === 'loading')
     return (
