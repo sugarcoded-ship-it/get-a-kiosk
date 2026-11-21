@@ -15,12 +15,12 @@
 | 5 | Staff login page and placeholder staff home | `frontend/src/Staff*.jsx`, `staffApi.js` | Manual SL-M | Done (0f4a861) |
 | 6 | Login attempt limit (5 wrong → 3 min block) | `auth.py`, `StaffLogin.jsx` | `test_auth.py`, SL-M | Done (fb3ce94) |
 | 7 | CI: backend tests, frontend lint/build on PRs | `.github/workflows/ci.yml` | CI run on PR #4 | Done (db4ad73) |
-| 8 | Create order: server checks items and calculates total; status PENDING_PAYMENT | `POST /orders` in `backend/app/orders.py` (new router, included in `main.py`); tests in `backend/tests/test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Not started |
-| 9 | Simulated payment success/failure; queue number on success | `POST /orders/{ref}/pay` with `{"result": "success" \| "failure"}` in `orders.py`; queue number from `utc_now()` → Bangkok date; tests in `test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Not started |
-| 10 | Customer order page: cart, name, pay, status | `GET /orders/{ref}` in `orders.py`; `frontend/src/OrderPage.jsx`, `OrderStatus.jsx`, `orderApi.js`; `/order/...` path in `main.jsx` *(suggested)* | F1-A, M1 | Not started |
-| 11 | Staff queue and order history endpoints (staff only) | Queue: `GET /staff/queue` in `backend/app/staff_orders.py` with `Depends(require_staff)`; tests in `backend/tests/test_staff_orders.py` *(suggested)*. History: `GET /staff/orders` in `backend/app/staff_history.py` with `Depends(require_staff)`; tests in `backend/tests/test_staff_history.py`; page `frontend/src/StaffHistory.jsx` at `/staff/history` | F2-N, F2-B, F2-A; history: OH-N, OH-R, OH-B, OH-A, OH-M | History: Done (badb381) · Queue: Not started |
+| 8 | Create order: server checks items and calculates total; status PENDING_PAYMENT | `POST /orders` in `backend/app/orders.py` (new router, included in `main.py`); tests in `backend/tests/test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Done (e4e40be) |
+| 9 | Simulated payment success/failure; queue number on success | `POST /orders/{ref}/pay` with `{"result": "success" \| "failure"}` in `orders.py`; queue number from `utc_now()` → Bangkok date; tests in `test_orders.py` *(suggested)* | F1-N, F1-R, F1-B | Done (e4e40be) |
+| 10 | Customer order page: cart, name, pay, status | `GET /orders/{ref}` in `orders.py`; `frontend/src/OrderPage.jsx`, `OrderStatus.jsx`, `orderApi.js`; `/order/...` path in `main.jsx` *(suggested)* | F1-A, M1 | Done (e4e40be) |
+| 11 | Staff queue and order history endpoints (staff only) | Queue: `GET /staff/queue` in `backend/app/staff_queue.py` with `Depends(require_staff)`; tests in `backend/tests/test_staff_queue.py`. History: `GET /staff/orders` in `backend/app/staff_history.py` with `Depends(require_staff)`; tests in `backend/tests/test_staff_history.py`; page `frontend/src/StaffHistory.jsx` at `/staff/history` | F2-N, F2-B, F2-A; history: OH-N, OH-R, OH-B, OH-A, OH-M | History: Done (badb381) · Queue: Done (5b723e5) |
 | 12 | Status changes: Start, Done, Collected (one step forward only), Can't make (from PAID or PREPARING) | `POST /staff/orders/{id}/start`, `/done`, `/collect`, `/cancel` in `staff_orders.py` (after step 11 is merged); one conditional `UPDATE … WHERE id = ? AND status IN (…)` so two tabs can't both succeed; times from `utc_now()`: ready_at, collected_at, cancelled_at (Start saves no time)  | F2-N, F2-R, F2-B | Done (68a57bc)|
-| 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ queue/history calls in `staffApi.js`) | M1 | Not started |
+| 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ `fetchQueue`, `changeStatus` in `staffApi.js`) | M1; queue page parts of F2-N, F2-B, F2-A | Done (bd051fb) |
 | 14 | Full walkthrough on phone + laptop | whole app | M1 | Not started |
 
 ## Plan review
@@ -48,13 +48,18 @@
     merging, so a broken change can't reach main unnoticed.
   - **"Can't make" also after Start:** allowed on PAID and PREPARING orders, not only PAID, because a drink can fail while it is being made (e.g. an ingredient runs out); otherwise the order would be stuck in PREPARING and the customer would see "Making" forever. Not allowed on READY, because the drink is already made.
   - **No time saved for Start:** the orders table has ready_at, collected_at and cancelled_at but no started_at; we kept it that way so step 12 needs no schema change.
+  - **Queue in its own file:** `GET /staff/queue` is in `staff_queue.py` instead of `staff_orders.py`, because step 12 was being written in `staff_orders.py` at the same time; separate files avoid a merge conflict (the same reason the history is in `staff_history.py`).
+  - **Queue shows orders from all days:** no date filter, oldest payment first, so a drink nobody picked up stays visible until staff press Collected, instead of silently disappearing from the queue at midnight while staying READY in the database.
 
 ## Progress and revisions
 - 2026-11-16: steps 1–2 done.
 - 2026-11-18: steps 3–6 done.
 - 2026-11-19: step 7 done; PR #3 (staff login) and #4 (CI) merged; `pytest -v` → 34 passed.
+- 2026-11-20: steps 8–10 done; PR #6 (customer ordering, mock payment, order status) merged.
 - 2026-11-21: step 12 done; `pytest -v` → 143 passed.
-- Remaining: steps 8–11, 13-14.
+- 2026-11-21: step 11 queue done; `pytest -v` → 158 passed.
+- 2026-11-21: step 13 done; `npm run lint` and `npm run build` pass; checked in the browser.
+- Remaining: step 14.
 - Revisions:
   - 2026-11-19: EVIDENCE.md F1-N, F1-B and M1 examples changed from the placeholder menu (Iced Latte 45 ฿ + Thai Milk Tea 40 ฿ = 85 ฿) to real `menu.json` drinks, Latte · Iced × 1 (40 ฿) + Milk Tea · Iced · L × 2 (60 ฿) = 100 ฿, before steps 8–9 are built; S1 rewritten for the real schema (6 tables, 45 items, 80 variants, admin). Decided by [who].
   - 2026-11-21: step 12 rules changed before the code was written: "Can't make" now works on PAID and PREPARING orders (was PAID only), and on a READY order it is refused (409); Start saves no time (there is no started_at column, so no schema change); a status change on an order id that doesn't exist → 404. EVIDENCE.md F2-N, F2-R and F2-B were updated to match, but only after the step 12 tests were written. Decided by Waranyu Chunhachatcharachai 6681376
