@@ -68,6 +68,14 @@ export async function fetchMe() {
   return data.username
 }
 
+// Order history for one Bangkok day (YYYY-MM-DD). status is optional (null = all states).
+// Read-only. Returns { date, status, orders: [...] }.
+export async function fetchHistory(date, status) {
+  const params = new URLSearchParams({ date })
+  if (status) params.set('status', status)
+  return staffFetch(`/staff/orders?${params}`)
+}
+
 // Logout always "succeeds" for the UI: the token is cleared even if the request fails.
 export async function logout() {
   try {

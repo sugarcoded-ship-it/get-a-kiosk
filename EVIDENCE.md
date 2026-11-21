@@ -119,6 +119,45 @@ Setup for every check: a fresh test database with the local test account admin /
 - Actual result: 2026-11-18, localhost: every step behaved as expected (ghost, then admin, were blocked after 5 tries). The unblock after 3 minutes was only checked by the automated test.
 - Correction and rerun, if needed: none needed.
 
+### Order history
+
+Setup for every automated check: a fresh test database with the menu and the test account admin / admin; orders are placed through `POST /orders` and `/orders/{token}/pay` at times set by a fake `utc_now()`. PREPARING, READY, COLLECTED and CANCELLED are set directly in the database, because the status changes (step 12) aren't built yet. Automated tests: `backend/tests/test_staff_history.py`, run with `pytest -v` in backend/. These checks cover the history part of F2-B and F2-A; the queue part stays with those entries.
+
+#### OH-N — Order history: normal case
+- Behaviour being checked: a logged-in shop sees every order created on one Bangkok day, in any status, newest first.
+- Expected outcome, written before AI-generated test code: with admin logged in, `GET /staff/orders?date=YYYY-MM-DD` returns every order whose created_at falls on that Bangkok date, in all 7 states (PENDING_PAYMENT, PAYMENT_FAILED, PAID, PREPARING, READY, COLLECTED, CANCELLED), newest first; each order has id, queue_number (null if not paid), customer_name, status, total_baht, created_at, paid_at, ready_at, collected_at, cancelled_at and items (drink name, temperature, size, sweetness_percent, quantity, line_total_baht); `status=PAID` returns only PAID orders; with no date it uses today's Bangkok date.
+- Test reference and command, or manual steps: `test_all_states_newest_first`, `test_order_fields_and_items`, `test_status_filter` (one run per state), `test_default_date_is_today_in_bangkok`. Also covers: a day with no orders → empty list (`test_empty_day_returns_empty_list`); Natt's paid order shows #1, 100 ฿, Latte · Iced × 1 50% (40 ฿) + Milk Tea · Iced · L × 2 25% (60 ฿), and a failed payment has no queue number and no paid_at.
+- Actual result: passed (2026-11-21, 99 passed in total, 32 of them in `test_staff_history.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client).
+- Correction and rerun, if needed: none needed.
+
+#### OH-R — Order history: rejected action
+- Behaviour being checked: invalid filters are refused, and the history never shows customer tokens or changes data.
+- Expected outcome, written before AI-generated test code: an invalid date format or an unknown status → 400; no response contains `customer_token`; calling the endpoint changes nothing in the database.
+- Test reference and command, or manual steps: `test_invalid_date_or_status_400_and_nothing_changes` (12 cases: 21-11-2026, 2026/11/21, 20261121, 2026-11-31, 2026-13-01, 2026-1-5, empty, "today"; statuses DONE, paid, empty, UNKNOWN; orders and order_items unchanged after each), `test_customer_token_never_in_response` (no `customer_token` key and no order's token value in any response), `test_history_changes_nothing` (every orders and order_items row the same before and after).
+- Actual result: passed (2026-11-21, 99 passed).
+- Correction and rerun, if needed: none needed. Check that the tests can fail: `customer_token` temporarily added to the SELECT → 2 tests failed; restored → passed.
+
+#### OH-B — Order history: boundary / interaction
+- Behaviour being checked: an order belongs to the Bangkok day it was created on (timestamps are stored in UTC).
+- Expected outcome, written before AI-generated test code: an order created at 2026-11-20T17:30Z belongs to 21 Nov (Bangkok) and one created at 2026-11-20T16:59Z belongs to 20 Nov; orders from other days are not listed.
+- Test reference and command, or manual steps: `test_bangkok_midnight_boundary` (16:59Z and 17:00Z on 19 and 20 Nov, 17:30Z on 20 Nov, each listed only on its own Bangkok day), `test_default_date_is_today_in_bangkok`. Also covers: timestamps with microseconds (16:59:59.999999Z → 20 Nov, 17:00:00.000001Z → 21 Nov, `test_microsecond_timestamps_still_match_the_day`) and a leap day 2028-02-29 accepted with an empty list (`test_leap_day_accepted`). A fake clock replaces `utc_now()`, so no real waiting.
+- Actual result: passed (2026-11-21, 99 passed).
+- Correction and rerun, if needed: none needed. Check that the tests can fail: Bangkok shift temporarily changed from +7 hours to +0 hours → 3 tests failed; restored → passed.
+
+#### OH-A — Order history: access
+- Behaviour being checked: only a logged-in shop account can read the history.
+- Expected outcome, written before AI-generated test code: `GET /staff/orders` with no token, with a customer's order token, or with an expired session → 401.
+- Test reference and command, or manual steps: `test_no_token_401_and_nothing_changes`, `test_customer_token_401_and_nothing_changes`, `test_expired_session_401`, `test_logged_out_token_401`. Also covers: orders unchanged after each 401; a session still works 1 second before 8 hours and gets 401 at exactly 8 hours; after Log out the old token → 401.
+- Actual result: passed (2026-11-21, 99 passed).
+- Correction and rerun, if needed: none needed.
+
+#### OH-M — Order history: manual check in the browser
+- Behaviour being checked: the history page works for a person on a laptop and a phone.
+- Expected outcome, written before AI-generated test code: /staff/history while logged out → login page; admin / admin → the Order history page with "Signed in as admin"; today's orders newest first, including a failed payment (no queue number, "PAYMENT FAILED"), with drinks, options, sweetness, total and times in Bangkok time; the status filter narrows the list; a day with no orders → "No orders on this day"; backend stopped → an error message with "Try again"; a cleared or changed `geta.staffToken` in Local Storage → login page on the next load; at 768 px and wider a table, narrower one card per order, and the header wraps; "Queue" opens /staff; no status buttons on the page.
+- Test reference and command, or manual steps: Terminal 1: `cd backend`, activate `.venv`, `python seed.py`, `uvicorn app.main:app --reload`. Terminal 2: `cd frontend`, `npm run dev`. At http://localhost:5173 place one order with "Simulate payment success" and one with "Simulate payment failure", then open http://localhost:5173/staff/history and try each step; for phone width use the browser's device mode or a phone on the same Wi-Fi.
+- Actual result: not yet checked.
+- Correction and rerun, if needed: Pending
+
 ## Member contributions
 ### [Student name — each member writes their own entry]
 - My technical contribution: [what I implemented, tested, debugged or integrated]
@@ -138,6 +177,20 @@ Setup for every check: a fresh test database with the local test account admin /
   - Staff login: added a login attempt limit (AI-suggested for deployment), because the login page is public and `admin` is easy to guess. I chose a 3-minute block instead of 5 so we can test it ourselves; per username rather than per device, because campus Wi-Fi shares IP addresses; and kept in memory, so there's no schema change in Earth's area. Code and tests went in one commit, so only tested code was committed. I regrouped my checks into the team's normal / rejected / boundary / access format to match Feature 1 and 2.
 - Supporting evidence:
   - Staff login: SL-N, SL-R, SL-B, SL-A, SL-M; `pytest -v` → 34 passed (2026-11-18).
+
+### Natthakul
+- My technical contribution:
+  - Repo setup: `.gitignore`; backend skeleton (FastAPI `GET /health`, `GET /menu`, SQLite connection and first schema, `seed.py`, password hashing, setup tests); Vite React frontend with Tailwind v4 that lists the menu from the API; project document templates (AGENTS.md, PLAN.md, EVIDENCE.md, PROJECT.md, README.md); CI for backend tests and frontend lint/build; a shared API base (`/api`) with a Vite proxy so the app works from other devices on the same Wi-Fi.
+  - Order history: `GET /staff/orders`, staff only (`require_staff`): every order created on one Bangkok day in any state, optional status filter, invalid date or status → 400, newest first, never returns `customer_token`, read-only; 32 backend tests (OH-N, OH-R, OH-B, OH-A); the `/staff/history` page, styled from our design prototype, with a table on desktop, cards on phones, and any 401 back to the login page.
+- References:
+  - Repo setup: `backend/app/main.py`, `db.py`, `schema.sql`, `security.py`, `backend/seed.py`, `backend/tests/test_setup.py`, the `frontend/` scaffold, `.github/workflows/ci.yml`, `frontend/src/apiBase.js`, `frontend/vite.config.js`; commits 92ba0f1, f658590, a5c6257, dbb0be3, cfd01e8, dac626b, 5361277, db4ad73, 3535f94. The real menu, orders schema and admin test account that replaced my placeholder are Earth's (e1ad39c).
+  - Order history: `backend/app/staff_history.py`, `backend/tests/test_staff_history.py`, `frontend/src/StaffHistory.jsx`, `fetchHistory` in `staffApi.js`, the `/staff/history` route in `StaffApp.jsx`; commit badb381. Built on Chaiyanun's `require_staff` and `staffFetch` (not changed by me).
+- What I inspected:
+  - Order history: the AI's plan before any code, where it flagged that my brief didn't match the repo (test login is admin / admin; PLAN.md step 11 names `GET /staff/orders`; `require_staff` deletes an expired session row); the real `pytest -v` and `npm run lint && npm run build` output after each change; deliberate breaks that showed the tests fail when the code is wrong (Bangkok shift +7 h → +0 h: 3 failed; `customer_token` added to the SELECT: 2 failed).
+- My decision and reason:
+  - Order history: kept the PLAN.md path `GET /staff/orders` but put it in its own files, so it doesn't conflict with the teammate's queue code in `staff_orders.py`; used admin / admin instead of adding an account, so `staff.json` and `seed.py` stay unchanged; the read-only check compares database rows using a valid token, because the existing auth deletes expired sessions by design. Approved adding font weight 500 in `index.html` (shared with the customer pages) and a small created/finished-time line under the paid time.
+- Supporting evidence:
+  - Order history: OH-N, OH-R, OH-B, OH-A; `pytest -v` → 99 passed (2026-11-21). Browser check OH-M not done yet.
 
 ## AI use
 - Tools used: [names]

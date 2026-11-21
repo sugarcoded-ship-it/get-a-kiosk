@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import StaffHistory from './StaffHistory.jsx'
 import StaffHome from './StaffHome.jsx'
 import StaffLogin from './StaffLogin.jsx'
 import { fetchMe, getToken, logout, UnauthorizedError } from './staffApi.js'
@@ -44,11 +45,11 @@ export default function StaffApp() {
     setView('login')
   }
 
-  // Any 401 from a staff page lands here.
-  function handleUnauthorized() {
+  // Any 401 from a staff page lands here. Stable identity so pages can use it in effects.
+  const handleUnauthorized = useCallback(() => {
     setUsername(null)
     setView('login')
-  }
+  }, [])
 
   if (view === 'checking') {
     return (
@@ -68,6 +69,9 @@ export default function StaffApp() {
   }
 
   if (view === 'home') {
+    if (/^\/staff\/history\/?$/.test(window.location.pathname)) {
+      return <StaffHistory username={username} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />
+    }
     return <StaffHome username={username} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />
   }
 
