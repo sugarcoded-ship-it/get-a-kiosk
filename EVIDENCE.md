@@ -45,21 +45,21 @@
 
 #### F2-N — Feature 2: normal case
 - Behaviour being checked: shop staff move a paid order through the queue and the customer sees each change.
-- Expected outcome, written before AI-generated test code: the logged-in shop sees only PAID / PREPARING / READY orders, oldest payment first; for order #12, Start → PREPARING, Done → READY, Collected → COLLECTED (leaves the queue); the customer's status page updates to Making, then "Ready for pickup", then "Enjoy, Natt!"; the order history shows #12 as COLLECTED.
+- Expected outcome, written before AI-generated test code: the logged-in shop sees only PAID / PREPARING / READY orders, oldest payment first; for order #12, Start → PREPARING (no time saved), Done → READY with ready_at saved, Collected → COLLECTED with collected_at saved (leaves the queue); the saved times come from utc_now() (a fake clock in tests); the customer's status page updates to Making, then "Ready for pickup", then "Enjoy, Natt!"; the order history shows #12 as COLLECTED.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
 
 #### F2-R — Feature 2: rejected action
 - Behaviour being checked: status changes can only move one step forward.
-- Expected outcome, written before AI-generated test code: trying PAID → READY, PAID → COLLECTED, READY → PREPARING, or marking an order COLLECTED a second time is rejected (409) and the status stays the same; any status action on a PENDING_PAYMENT, PAYMENT_FAILED, COLLECTED or CANCELLED order is rejected.
+- Expected outcome, written before AI-generated test code: trying PAID → READY, PAID → COLLECTED, READY → PREPARING, "Can't make" on a READY order, or marking an order COLLECTED a second time is rejected (409) and the status stays the same; any status action on a PENDING_PAYMENT, PAYMENT_FAILED, COLLECTED or CANCELLED order is rejected (409) and nothing changes; any status action on an order id that doesn't exist → 404.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
 
 #### F2-B — Feature 2: boundary / interaction
 - Behaviour being checked: "Can't make" cancellation, and what the queue and history show.
-- Expected outcome, written before AI-generated test code: "Can't make" on a PAID order sets it to CANCELLED and removes it from the queue; the order history shows every order newest first, including PENDING_PAYMENT, PAYMENT_FAILED and CANCELLED, but those never appear in the queue; if two shop tabs press Start on the same order at the same time, only one succeeds.
+- Expected outcome, written before AI-generated test code: "Can't make" on a PAID or a PREPARING order sets it to CANCELLED, saves cancelled_at and removes it from the queue; the order history shows every order newest first, including PENDING_PAYMENT, PAYMENT_FAILED and CANCELLED, but those never appear in the queue; if two shop tabs press Start on the same order at the same time, only one succeeds.
 - Test reference and command, or manual steps: Pending
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
