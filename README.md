@@ -18,6 +18,7 @@
 - Feature 1: a customer (no login) picks drinks from the menu (temperature, size, sweetness, quantity), enters a pickup name, pays through a simulated payment and gets a queue number.
 - Feature 2: logged-in shop staff see paid orders in a queue and move each one Start → Done → Collected (or "Can't make"); the customer's status page follows each change.
 - Supporting: staff login (8-hour sessions, login attempt limit) protects every shop action.
+- Supporting: staff order history (`/staff/history`, `GET /staff/orders`): every order of one Bangkok day in any status, newest first, with a date and status filter; read-only.
 - Important behaviour rules:
   - Prices come only from the server (`backend/data/menu.json` → SQLite); the server calculates totals.
   - Pickup name: 1–20 characters after trimming; quantity 1–10 per item; sweetness 0 / 25 / 50 / 100 %.
