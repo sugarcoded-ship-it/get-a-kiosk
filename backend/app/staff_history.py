@@ -45,11 +45,13 @@ def order_history(
         raise HTTPException(status_code=400, detail=f"status must be one of {', '.join(STATUSES)}")
 
     # created_at is stored as UTC ISO text; shifting it by +7 hours gives the Bangkok date
-    # (Bangkok has no daylight saving). Columns are listed by name so customer_token never leaves.
+    # (Bangkok has no daylight saving). Only the first 19 characters (YYYY-MM-DDTHH:MM:SS) are
+    # used, so fractional seconds are dropped, not rounded: some SQLite versions would round
+    # 16:59:59.9999 up into the next day. Columns are listed by name so customer_token never leaves.
     sql = (
         "SELECT id, queue_number, customer_name, status, total_baht, created_at, paid_at, "
         "ready_at, collected_at, cancelled_at FROM orders "
-        "WHERE date(created_at, '+7 hours') = ?"
+        "WHERE date(substr(created_at, 1, 19), '+7 hours') = ?"
     )
     params: list = [day]
     if status is not None:
