@@ -271,6 +271,46 @@ def test_same_second_payments_keep_their_order(client, clock):
     assert _names(_queue(client, _login(client))) == ["First", "Second"]
 
 
+# --- With the real step 12 status changes (F2-N, F2-B) -------------------------------------
+
+
+def _press(client, headers, order_id, action):
+    """Press a step 12 button: start, done, collect or cancel."""
+    res = client.post(f"/staff/orders/{order_id}/{action}", headers=headers)
+    assert res.status_code == 200
+    return res
+
+
+def _statuses(client, headers):
+    return [(o["customer_name"], o["status"]) for o in _queue(client, headers).json()["orders"]]
+
+
+def test_queue_follows_start_done_collect(client, clock):
+    headers = _login(client)
+    _place(client, "ghost1", pay="success")
+    order_id = _queue(client, headers).json()["orders"][0]["id"]
+    assert _statuses(client, headers) == [("ghost1", "PAID")]
+    _press(client, headers, order_id, "start")
+    assert _statuses(client, headers) == [("ghost1", "PREPARING")]
+    _press(client, headers, order_id, "done")
+    assert _statuses(client, headers) == [("ghost1", "READY")]
+    _press(client, headers, order_id, "collect")
+    assert _statuses(client, headers) == []
+
+
+def test_queue_drops_order_after_cant_make(client, clock):
+    headers = _login(client)
+    clock.set(2026, 11, 21, 3, 0)
+    _place(client, "A", pay="success")
+    clock.set(2026, 11, 21, 3, 1)
+    _place(client, "B", pay="success")
+    a_id = _queue(client, headers).json()["orders"][0]["id"]
+    _press(client, headers, a_id, "start")
+    assert _statuses(client, headers) == [("A", "PREPARING"), ("B", "PAID")]
+    _press(client, headers, a_id, "cancel")  # Can't make, while it was being made
+    assert _statuses(client, headers) == [("B", "PAID")]
+
+
 def test_queue_changes_nothing(client, clock):
     _one_order_in_every_status(client, clock)
     headers = _login(client)

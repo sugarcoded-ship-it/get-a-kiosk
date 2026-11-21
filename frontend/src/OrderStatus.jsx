@@ -3,7 +3,7 @@ import { clearSavedToken, fetchOrder, OrderNotFoundError, payOrder } from './ord
 import { Cup, Logo, PAGE } from './ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
-// Which step is the "current" one for each status (steps before it are done).
+// Which step is the "current" one for each status (it and the steps before it are done).
 const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
 const POLL_MS = 5000
 
@@ -221,7 +221,7 @@ function QueueScreen({ order }) {
 
       <ol className="mt-4 flex justify-between rounded-[20px] border border-[#E7DED2] bg-white p-4">
         {STEPS.map((label, i) => {
-          const done = i < current
+          const done = i <= current // the current step has already happened (e.g. PAID → "Paid" ✓)
           const active = i === current
           const color = ready ? '#4A6B52' : '#2B1D14'
           return (

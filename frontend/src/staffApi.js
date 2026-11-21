@@ -32,6 +32,7 @@ export function clearToken() {
 
 // Calls a staff endpoint with the saved token. ANY 401 clears the token and throws
 // UnauthorizedError, so the caller can send the user back to the login page.
+// Any other error status is thrown as an Error with .status (e.g. 409), so a page can react to it.
 export async function staffFetch(path, options = {}) {
   const token = getToken()
   const headers = { ...options.headers }
@@ -41,7 +42,11 @@ export async function staffFetch(path, options = {}) {
     clearToken()
     throw new UnauthorizedError('Not logged in')
   }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`)
+    err.status = res.status
+    throw err
+  }
   return res.json()
 }
 
@@ -74,6 +79,18 @@ export async function fetchHistory(date, status) {
   const params = new URLSearchParams({ date })
   if (status) params.set('status', status)
   return staffFetch(`/staff/orders?${params}`)
+}
+
+// The shop queue: PAID, PREPARING and READY orders from all days, oldest payment first.
+// Read-only. Returns { orders: [...] }.
+export async function fetchQueue() {
+  return staffFetch('/staff/queue')
+}
+
+// Moves one order a step: action is 'start', 'done', 'collect' or 'cancel' (Can't make).
+// A change that isn't allowed any more (e.g. another tab was faster) throws an Error with status 409.
+export async function changeStatus(orderId, action) {
+  return staffFetch(`/staff/orders/${orderId}/${action}`, { method: 'POST' })
 }
 
 // Logout always "succeeds" for the UI: the token is cleared even if the request fails.

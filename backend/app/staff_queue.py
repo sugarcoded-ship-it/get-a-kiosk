@@ -1,8 +1,9 @@
 """Staff order queue (PLAN step 11, queue part): GET /staff/queue. Staff only, read-only.
 
 The orders the shop still has to make or hand over: PAID, PREPARING and READY, oldest payment
-first. Orders stay in the queue across days until staff move them out (Collected or Can't make,
-PLAN step 12), so an order nobody picked up is never hidden at midnight.
+first. Orders stay in the queue across days until staff move them out (PLAN step 12): Collected,
+or Can't make before the drink is ready. So an order nobody picked up is never hidden at
+midnight; a READY order leaves only through Collected.
 """
 from fastapi import APIRouter, Depends
 
