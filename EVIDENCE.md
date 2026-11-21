@@ -46,9 +46,15 @@
 #### F2-N — Feature 2: normal case
 - Behaviour being checked: shop staff move a paid order through the queue and the customer sees each change.
 - Expected outcome, written before AI-generated test code: the logged-in shop sees only PAID / PREPARING / READY orders, oldest payment first; for order #12, Start → PREPARING (no time saved), Done → READY with ready_at saved, Collected → COLLECTED with collected_at saved (leaves the queue); the saved times come from utc_now() (a fake clock in tests); the customer's status page updates to Making, then "Ready for pickup", then "Enjoy, Natt!"; the order history shows #12 as COLLECTED.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps:
+  - Queue (step 11): `cd backend && pytest -v tests/test_staff_queue.py`; manual: paid an order as "ghost1", then called `GET /staff/queue` as admin from PowerShell.
+  - Queue page (step 13): manual in the browser: paid an order on the customer page, then used `/staff` with the customer's status page open in another window.
+  - Step 12: Pending
+- Actual result:
+  - Queue (step 11): 15 passed, full suite 158 passed (2026-11-21); with the real Start / Done / Collected the queue showed PAID → PREPARING → READY → gone. Manual: ghost1, PAID, queue number 1, 175 ฿, drinks listed, no `customer_token`.
+  - Queue page (step 13): the order appeared in "To make" without a reload; Start → "Making", Done → "Ready for pickup", Collected → gone; the customer's page followed (Making, Ready, Enjoy) (2026-11-21).
+  - Step 12: Pending
+- Correction and rerun, if needed: queue and queue page: none needed; step 12: Pending
 
 #### F2-R — Feature 2: rejected action
 - Behaviour being checked: status changes can only move one step forward.
@@ -60,16 +66,28 @@
 #### F2-B — Feature 2: boundary / interaction
 - Behaviour being checked: "Can't make" cancellation, and what the queue and history show.
 - Expected outcome, written before AI-generated test code: "Can't make" on a PAID or a PREPARING order sets it to CANCELLED, saves cancelled_at and removes it from the queue; the order history shows every order newest first, including PENDING_PAYMENT, PAYMENT_FAILED and CANCELLED, but those never appear in the queue; if two shop tabs press Start on the same order at the same time, only one succeeds.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps:
+  - Queue (step 11): `cd backend && pytest -v tests/test_staff_queue.py`
+  - Queue page (step 13): manual in the browser, including `/staff` open in two tabs.
+  - Step 12: Pending
+- Actual result:
+  - Queue (step 11): unpaid, failed, collected and cancelled orders never appear; empty queue → `{"orders": []}`; an uncollected READY order from 23:59 the previous Bangkok day stays first; after the real Can't make the order leaves the queue; the queue changes no rows. All passed (2026-11-21).
+  - Queue page (step 13): a failed payment never appeared; Can't make asked first (Cancel changed nothing, OK removed the card); Start pressed in two tabs → the second showed "already changed" (2026-11-21).
+  - Step 12: Pending
+- Correction and rerun, if needed: queue and queue page: none needed; step 12: Pending
 
 #### F2-A — Feature 2: access
 - Behaviour being checked: only a logged-in shop account can use the shop pages.
 - Expected outcome, written before AI-generated test code: logging in as the test account admin / admin creates a session and opens the queue; a wrong password shows "Invalid username or password" and creates no session; without a session, or after Log out, the queue, history and status-change endpoints return 401 and the old session token no longer works.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps:
+  - Queue (step 11): `cd backend && pytest -v tests/test_staff_queue.py`; manual: `GET /staff/queue` with no token from PowerShell.
+  - Queue page (step 13): manual in the browser.
+  - Step 12: Pending
+- Actual result:
+  - Queue (step 11): no token, a customer token, an expired session (exactly 8 h) and a logged-out token → 401, rows unchanged; manual: 401 `{"detail":"Not logged in"}` (2026-11-21).
+  - Queue page (step 13): admin / admin opened the queue; Log out → back to the login page (2026-11-21).
+  - Step 12: Pending
+- Correction and rerun, if needed: queue and queue page: none needed; step 12: Pending
 
 ### Manual walkthrough
 
@@ -169,14 +187,24 @@ Setup for every automated check: a fresh test database with the menu and the tes
 ### Chaiyanun
 - My technical contribution:
   - Staff login: `POST /staff/login`, `/staff/logout`, `GET /staff/me`, a reusable `require_staff` check for staff-only endpoints, 8-hour sessions, and a login attempt limit; 11 backend tests (SL-N, SL-R, SL-B, SL-A); the staff login page and a placeholder staff home.
+  - Staff queue (step 11): `GET /staff/queue`, staff only: PAID, PREPARING and READY orders from all days, oldest payment first, without `customer_token`; 15 backend tests. Code and tests written by the AI from my approved plan.
+  - Queue page (step 13): `/staff` in three columns (To make, Making, Ready for pickup) with Start, Done, Collected and Can't make; refreshes every 5 s. Code written by the AI from my approved plan.
 - References:
   - Staff login: `backend/app/auth.py`, `backend/tests/test_auth.py`, `frontend/src/staffApi.js`, `frontend/src/Staff*.jsx`; commits b0d1dcb, 0f4a861, fb3ce94. Built on Earth's `security.py`, staff tables and test account (not changed by me).
+  - Staff queue: `backend/app/staff_queue.py`, `backend/tests/test_staff_queue.py`, 2 lines in `main.py`; commits 5b723e5, bd051fb (real-button tests). Built on Pakawun's `orders.py` (not changed by me).
+  - Queue page: `frontend/src/StaffHome.jsx`, `fetchQueue` and `changeStatus` in `staffApi.js`; commit bd051fb; uses Waranyu's step 12 endpoints. Also a one-line fix in Pakawun's `OrderStatus.jsx` (the current step had no ✓).
 - What I inspected:
   - Staff login: the AI's plan before any code; the real `pytest` output after each step; deliberate breaks that showed the tests fail when the code is wrong; the pages in my own browser (SL-M). I questioned why blocking `ghost` didn't block `admin` (intended: the count is per username).
+  - Staff queue: the plan and every diff; deliberate breaks (wrong sort: 3 failed; no `require_staff`: 4 failed; no PREPARING: 3 failed); a manual call on the running server. After step 12 was merged, I added 2 tests that use its real buttons instead of setting statuses directly.
+  - Queue page: the plan and the diff; `npm run lint` and `npm run build` pass; every button, the two-tab case and Log out in my own browser.
 - My decision and reason:
   - Staff login: added a login attempt limit (AI-suggested for deployment), because the login page is public and `admin` is easy to guess. I chose a 3-minute block instead of 5 so we can test it ourselves; per username rather than per device, because campus Wi-Fi shares IP addresses; and kept in memory, so there's no schema change in Earth's area. Code and tests went in one commit, so only tested code was committed. I regrouped my checks into the team's normal / rejected / boundary / access format to match Feature 1 and 2.
+  - Staff queue: own file `staff_queue.py`, to avoid a conflict with Waranyu's step 12 in `staff_orders.py`; orders from all days, so a drink nobody picked up doesn't vanish at midnight while still READY.
+  - Queue page: three columns instead of one list, so staff see new / making / ready at a glance; Can't make asks first because it can't be undone; copied the header instead of sharing it, so Natthakul's `StaffHistory.jsx` stays unchanged.
 - Supporting evidence:
   - Staff login: SL-N, SL-R, SL-B, SL-A, SL-M; `pytest -v` → 34 passed (2026-11-18).
+  - Staff queue: F2-N, F2-B, F2-A (queue parts); `pytest -v` → 158 passed (2026-11-21).
+  - Queue page: F2-N, F2-B, F2-A (queue page parts), checked in the browser (2026-11-21).
 
 ### Natthakul
 - My technical contribution:

@@ -70,7 +70,6 @@
   - Menu items and prices transcribed from the Get A menu board photos (18 Nov 2026).
   - [other sources]
 - Known limitations:
-  - Ordering, payment, queue and order-status features are not built yet; the customer page only lists the menu and the staff home is a placeholder.
   - The login attempt limit is kept in memory, so restarting the server resets it.
   - `seed.py` always creates the admin / admin test account; it must not be used outside local testing.
   - The schema has no migration step: an old `backend/geta.db` may need to be deleted and re-seeded.
