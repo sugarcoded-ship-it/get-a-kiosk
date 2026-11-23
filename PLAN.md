@@ -22,9 +22,25 @@
 | 12 | Status changes: Start, Done, Collected (one step forward only), Can't make (from PAID or PREPARING) | `POST /staff/orders/{id}/start`, `/done`, `/collect`, `/cancel` in `staff_orders.py` (after step 11 is merged); one conditional `UPDATE … WHERE id = ? AND status IN (…)` so two tabs can't both succeed; times from `utc_now()`: ready_at, collected_at, cancelled_at (Start saves no time)  | F2-N, F2-R, F2-B | Done (68a57bc)|
 | 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ `fetchQueue`, `changeStatus` in `staffApi.js`) | M1; queue page parts of F2-N, F2-B, F2-A | Done (bd051fb) |
 | 14 | Full walkthrough on phone + laptop | whole app | M1 | Not started |
+| 15 | Order history uses the business day (queue_date if paid, otherwise the Bangkok date of created_at); shared Bangkok time helpers | `backend/app/shop_time.py`, `staff_history.py`; tests in `test_shop_time.py`, `test_staff_history.py` | OH-N, OH-B | Done (4bc572d) |
+| 16 | Order input validation: one place for order/payment input rules, one status code with a clear reason, reject quantity `"2"` / `1.0` | `backend/app/validation.py`, minimal change in `orders.py`; tests in `test_validation.py` *(suggested)* | F1-R | Not started |
+| 17 | Persistence and data-integrity tests: survives a new app instance, re-seed keeps orders, a menu price change leaves old orders unchanged, concurrent payments get distinct queue numbers, double-pay gives one number | `backend/tests/test_persistence.py` *(suggested)* | (to be added) | Not started |
+| 18 | Mark a drink option sold out (optional) | staff endpoint for `menu_variants.available` + small staff page *(suggested)* | (to be added) | Not started |
+| 19 | Shop opening hours Mon–Sat; orders rejected when closed (optional) | `data/shop_hours.json`, `shop_time.py`, check in `orders.py` *(suggested)* | (to be added) | Not started |
 
 ## Plan review
-- [What the AI suggested for this plan]
+- What the AI suggested for this plan:
+  - **Order states and flow:** PENDING_PAYMENT → PAID → PREPARING → READY → COLLECTED, with
+    PAYMENT_FAILED and CANCELLED as end states; status belongs to the whole order, and any
+    move not in the flow is rejected with nothing changed.
+  - **Server-side rules:** prices taken only from the database (any total sent by the browser
+    is ignored); invalid option, sweetness, name or quantity rejected with 400; queue number
+    and status set in one transaction; a repeated payment confirmation gives no second number.
+  - **Daily queue number:** restarts at 1 each Bangkok day, based on the payment time, with
+    timestamps stored in UTC.
+  - **Two kinds of access:** a shop session token (`Authorization: Bearer`, expires after
+    8 hours) for staff, and a random `customer_token` (`X-Customer-Token`) that only opens
+    the customer's own order and is never returned to the shop.
 - What we changed or confirmed, and why:
   - **Real menu instead of placeholder:** replaced the placeholder menu (5 drinks, one price
     each) with all 45 drinks from the real Get A board (80 price options) and
