@@ -1,17 +1,17 @@
 """Staff order history (PLAN step 11, history part): GET /staff/orders. Staff only, read-only.
 
-Lists every order created on one Bangkok day, in any status, newest first. The queue and the
-status changes live elsewhere (staff_orders.py); this module only reads.
+Lists every order of one business day, in any status, newest first. The business day is the
+queue_date for paid orders and the Bangkok date of created_at otherwise (see shop_time.py). The
+queue and the status changes live elsewhere (staff_orders.py); this module only reads.
 """
 import re
 from datetime import date as Date
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app import auth
 from app.auth import require_staff
 from app.db import connect
-from app.orders import BANGKOK
+from app.shop_time import BUSINESS_DAY_SQL, today_in_bangkok
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 
@@ -24,7 +24,7 @@ _DATE_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def _parse_day(value: str | None) -> str:
     """The Bangkok day as YYYY-MM-DD: the given one, or today. Anything else -> 400."""
     if value is None:
-        return auth.utc_now().astimezone(BANGKOK).date().isoformat()
+        return today_in_bangkok().isoformat()
     # fromisoformat alone would also accept forms like 20261120, so check the shape first.
     if not _DATE_FORMAT.match(value):
         raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
@@ -44,14 +44,13 @@ def order_history(
     if status is not None and status not in STATUSES:
         raise HTTPException(status_code=400, detail=f"status must be one of {', '.join(STATUSES)}")
 
-    # created_at is stored as UTC ISO text; shifting it by +7 hours gives the Bangkok date
-    # (Bangkok has no daylight saving). Only the first 19 characters (YYYY-MM-DDTHH:MM:SS) are
-    # used, so fractional seconds are dropped, not rounded: some SQLite versions would round
-    # 16:59:59.9999 up into the next day. Columns are listed by name so customer_token never leaves.
+    # Filter on the business day (queue_date if paid, else Bangkok date of created_at), so an
+    # order is listed on the same day as its queue number. Columns are listed by name so
+    # customer_token never leaves.
     sql = (
-        "SELECT id, queue_number, customer_name, status, total_baht, created_at, paid_at, "
-        "ready_at, collected_at, cancelled_at FROM orders "
-        "WHERE date(substr(created_at, 1, 19), '+7 hours') = ?"
+        "SELECT id, queue_date, queue_number, customer_name, status, total_baht, created_at, "
+        "paid_at, ready_at, collected_at, cancelled_at FROM orders "
+        f"WHERE {BUSINESS_DAY_SQL} = ?"
     )
     params: list = [day]
     if status is not None:

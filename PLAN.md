@@ -40,7 +40,6 @@
     stored in UTC, so numbers stay short and don't reset at the wrong time.
   - **One shop account, no roles:** the shop is small, so roles would add complexity
     without helping the workflow. Sessions expire after 8 hours (about one shift).
-  - **Test staff account changed from `barista` to `admin`:** [reason]
   - **Login attempt limit added (AI-suggested):** block set to 3 minutes instead of 5 so the
     team can test it in reasonable time. It's counted per username, not per device, and
     kept in memory (see Chaiyanun's entry in EVIDENCE.md).
@@ -63,4 +62,5 @@
 - Revisions:
   - 2026-11-19: EVIDENCE.md F1-N, F1-B and M1 examples changed from the placeholder menu (Iced Latte 45 ฿ + Thai Milk Tea 40 ฿ = 85 ฿) to real `menu.json` drinks, Latte · Iced × 1 (40 ฿) + Milk Tea · Iced · L × 2 (60 ฿) = 100 ฿, before steps 8–9 are built; S1 rewritten for the real schema (6 tables, 45 items, 80 variants, admin). Decided by [who].
   - 2026-11-21: step 12 rules changed before the code was written: "Can't make" now works on PAID and PREPARING orders (was PAID only), and on a READY order it is refused (409); Start saves no time (there is no started_at column, so no schema change); a status change on an order id that doesn't exist → 404. EVIDENCE.md F2-N, F2-R and F2-B were updated to match, but only after the step 12 tests were written. Decided by Waranyu Chunhachatcharachai 6681376
+  - 2026-11-23: order history now groups orders by business day (queue_date for paid orders, the Bangkok date of created_at otherwise) via the new `backend/app/shop_time.py`; found because the queue and the history used different days across midnight (an order created 23:59:50 and paid 00:00:10 got queue #1 of the new day but was listed on the previous day). EVIDENCE.md OH-N and OH-B were updated to match, after the change. Decided by Natthakul Yikusung 6680972
   - [other changes to the approach]

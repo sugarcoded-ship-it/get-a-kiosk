@@ -192,11 +192,12 @@ def test_order_fields_and_items(client, clock):
 
     paid = by_name["Natt"]
     assert set(paid) == {
-        "id", "queue_number", "customer_name", "status", "total_baht", "created_at",
+        "id", "queue_date", "queue_number", "customer_name", "status", "total_baht", "created_at",
         "paid_at", "ready_at", "collected_at", "cancelled_at", "items",
     }
     assert paid["status"] == "PAID"
     assert paid["queue_number"] == 1
+    assert paid["queue_date"] == "2026-11-21"
     assert paid["total_baht"] == 100
     assert paid["paid_at"] is not None
     assert paid["ready_at"] is None and paid["collected_at"] is None and paid["cancelled_at"] is None
@@ -210,6 +211,7 @@ def test_order_fields_and_items(client, clock):
     failed = by_name["Fail"]
     assert failed["status"] == "PAYMENT_FAILED"
     assert failed["queue_number"] is None and failed["paid_at"] is None
+    assert failed["queue_date"] is None
     assert len(failed["items"]) == 2
 
 
@@ -318,6 +320,70 @@ def test_microsecond_timestamps_still_match_the_day(client, clock):
     headers = _login(client)
     assert [o["customer_name"] for o in _history(client, headers, date="2026-11-20").json()["orders"]] == ["Last"]
     assert [o["customer_name"] for o in _history(client, headers, date="2026-11-21").json()["orders"]] == ["First"]
+
+
+# --- Business day: queue_date for paid orders, created_at otherwise -------------------------
+
+
+def _set_time(clock, *args):
+    clock.now = datetime(*args, tzinfo=timezone.utc)
+
+
+def _names(client, headers, day, **params):
+    res = _history(client, headers, date=day, **params)
+    assert res.status_code == 200
+    return [o["customer_name"] for o in res.json()["orders"]]
+
+
+def test_paid_across_midnight_listed_on_new_day(client, clock):
+    """Created 23:59:50 and paid 00:00:10 Bangkok -> queue #1 of the new day, listed on that day."""
+    _set_time(clock, 2026, 11, 20, 16, 59, 50)  # 20 Nov 23:59:50 Bangkok
+    token = _place(client, "Late")
+    _set_time(clock, 2026, 11, 20, 17, 0, 10)   # 21 Nov 00:00:10 Bangkok
+    assert client.post(f"/orders/{token}/pay", json={"result": "success"}).status_code == 200
+    headers = _login(client)
+
+    assert _names(client, headers, "2026-11-20") == []
+    orders = _history(client, headers, date="2026-11-21").json()["orders"]
+    assert [(o["customer_name"], o["queue_date"], o["queue_number"]) for o in orders] == [
+        ("Late", "2026-11-21", 1),
+    ]
+
+
+def test_unpaid_order_stays_on_created_day(client, clock):
+    _set_time(clock, 2026, 11, 20, 16, 59, 50)  # 20 Nov 23:59:50 Bangkok
+    _place(client, "Unpaid")
+    _set_time(clock, 2026, 11, 20, 17, 0, 10)   # now past midnight
+    headers = _login(client)
+    assert _names(client, headers, "2026-11-20") == ["Unpaid"]
+    assert _names(client, headers, "2026-11-21") == []
+
+
+def test_payment_failed_order_uses_created_day(client, clock):
+    _set_time(clock, 2026, 11, 20, 16, 59, 50)  # created 20 Nov 23:59:50 Bangkok
+    token = _place(client, "Failed")
+    _set_time(clock, 2026, 11, 20, 17, 0, 10)   # payment fails at 21 Nov 00:00:10 Bangkok
+    assert client.post(f"/orders/{token}/pay", json={"result": "failure"}).status_code == 200
+    headers = _login(client)
+    assert _names(client, headers, "2026-11-20") == ["Failed"]
+    assert _names(client, headers, "2026-11-21") == []
+
+
+def test_status_filter_uses_business_day(client, clock):
+    _set_time(clock, 2026, 11, 20, 16, 59, 50)  # all created 20 Nov 23:59:50 Bangkok
+    paid = _place(client, "Paid")
+    _place(client, "Pending")
+    failed = _place(client, "Failed")
+    _set_time(clock, 2026, 11, 20, 17, 0, 10)   # 21 Nov 00:00:10 Bangkok
+    assert client.post(f"/orders/{paid}/pay", json={"result": "success"}).status_code == 200
+    assert client.post(f"/orders/{failed}/pay", json={"result": "failure"}).status_code == 200
+    headers = _login(client)
+
+    assert _names(client, headers, "2026-11-21", status="PAID") == ["Paid"]
+    assert _names(client, headers, "2026-11-20", status="PAID") == []
+    assert _names(client, headers, "2026-11-20", status="PENDING_PAYMENT") == ["Pending"]
+    assert _names(client, headers, "2026-11-20", status="PAYMENT_FAILED") == ["Failed"]
+    assert _names(client, headers, "2026-11-21", status="PENDING_PAYMENT") == []
 
 
 # --- No customer_token, read-only ----------------------------------------------------------
