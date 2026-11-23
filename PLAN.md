@@ -22,9 +22,25 @@
 | 12 | Status changes: Start, Done, Collected (one step forward only), Can't make (from PAID or PREPARING) | `POST /staff/orders/{id}/start`, `/done`, `/collect`, `/cancel` in `staff_orders.py` (after step 11 is merged); one conditional `UPDATE … WHERE id = ? AND status IN (…)` so two tabs can't both succeed; times from `utc_now()`: ready_at, collected_at, cancelled_at (Start saves no time)  | F2-N, F2-R, F2-B | Done (68a57bc)|
 | 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ `fetchQueue`, `changeStatus` in `staffApi.js`) | M1; queue page parts of F2-N, F2-B, F2-A | Done (bd051fb) |
 | 14 | Full walkthrough on phone + laptop | whole app | M1 | Not started |
+| 15 | Order history uses the business day (queue_date if paid, otherwise the Bangkok date of created_at); shared Bangkok time helpers | `backend/app/shop_time.py`, `staff_history.py`; tests in `test_shop_time.py`, `test_staff_history.py` | OH-N, OH-B | Done (4bc572d) |
+| 16 | Order input validation: one place for order/payment input rules, one status code with a clear reason, reject quantity `"2"` / `1.0` | `backend/app/validation.py`, minimal change in `orders.py`; tests in `test_validation.py` *(suggested)* | F1-R | Not started |
+| 17 | Persistence and data-integrity tests: survives a new app instance, re-seed keeps orders, a menu price change leaves old orders unchanged, concurrent payments get distinct queue numbers, double-pay gives one number | `backend/tests/test_persistence.py` *(suggested)* | (to be added) | Not started |
+| 18 | Mark a drink option sold out (optional) | staff endpoint for `menu_variants.available` + small staff page *(suggested)* | (to be added) | Not started |
+| 19 | Shop opening hours Mon–Sat; orders rejected when closed (optional) | `data/shop_hours.json`, `shop_time.py`, check in `orders.py` *(suggested)* | (to be added) | Not started |
 
 ## Plan review
-- [What the AI suggested for this plan]
+- What the AI suggested for this plan:
+  - **Order states and flow:** PENDING_PAYMENT → PAID → PREPARING → READY → COLLECTED, with
+    PAYMENT_FAILED and CANCELLED as end states; status belongs to the whole order, and any
+    move not in the flow is rejected with nothing changed.
+  - **Server-side rules:** prices taken only from the database (any total sent by the browser
+    is ignored); invalid option, sweetness, name or quantity rejected with 400; queue number
+    and status set in one transaction; a repeated payment confirmation gives no second number.
+  - **Daily queue number:** restarts at 1 each Bangkok day, based on the payment time, with
+    timestamps stored in UTC.
+  - **Two kinds of access:** a shop session token (`Authorization: Bearer`, expires after
+    8 hours) for staff, and a random `customer_token` (`X-Customer-Token`) that only opens
+    the customer's own order and is never returned to the shop.
 - What we changed or confirmed, and why:
   - **Real menu instead of placeholder:** replaced the placeholder menu (5 drinks, one price
     each) with all 45 drinks from the real Get A board (80 price options) and
@@ -40,7 +56,6 @@
     stored in UTC, so numbers stay short and don't reset at the wrong time.
   - **One shop account, no roles:** the shop is small, so roles would add complexity
     without helping the workflow. Sessions expire after 8 hours (about one shift).
-  - **Test staff account changed from `barista` to `admin`:** [reason]
   - **Login attempt limit added (AI-suggested):** block set to 3 minutes instead of 5 so the
     team can test it in reasonable time. It's counted per username, not per device, and
     kept in memory (see Chaiyanun's entry in EVIDENCE.md).
@@ -63,4 +78,5 @@
 - Revisions:
   - 2026-11-19: EVIDENCE.md F1-N, F1-B and M1 examples changed from the placeholder menu (Iced Latte 45 ฿ + Thai Milk Tea 40 ฿ = 85 ฿) to real `menu.json` drinks, Latte · Iced × 1 (40 ฿) + Milk Tea · Iced · L × 2 (60 ฿) = 100 ฿, before steps 8–9 are built; S1 rewritten for the real schema (6 tables, 45 items, 80 variants, admin). Decided by [who].
   - 2026-11-21: step 12 rules changed before the code was written: "Can't make" now works on PAID and PREPARING orders (was PAID only), and on a READY order it is refused (409); Start saves no time (there is no started_at column, so no schema change); a status change on an order id that doesn't exist → 404. EVIDENCE.md F2-N, F2-R and F2-B were updated to match, but only after the step 12 tests were written. Decided by Waranyu Chunhachatcharachai 6681376
+  - 2026-11-23: order history now groups orders by business day (queue_date for paid orders, the Bangkok date of created_at otherwise) via the new `backend/app/shop_time.py`; found because the queue and the history used different days across midnight (an order created 23:59:50 and paid 00:00:10 got queue #1 of the new day but was listed on the previous day). EVIDENCE.md OH-N and OH-B were updated to match, after the change. Decided by Natthakul Yikusung 6680972
   - [other changes to the approach]
