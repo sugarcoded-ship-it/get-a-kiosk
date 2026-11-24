@@ -9,8 +9,8 @@ data/staff.json holds a TEST account for local testing only.
 import json
 from pathlib import Path
 
-from app.db import connect, get_db_path, init_db
-from app.security import hash_password
+from app.core.db import connect, get_db_path, init_db
+from app.core.security import hash_password
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 MENU_PATH = DATA_DIR / "menu.json"

@@ -9,9 +9,9 @@ time, only the first UPDATE matches the row; the second finds the new status and
 """
 from fastapi import APIRouter, Depends, HTTPException
 
-from app import auth
-from app.auth import require_staff
-from app.db import connect
+from app.staff import auth
+from app.staff.auth import require_staff
+from app.core.db import connect
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 

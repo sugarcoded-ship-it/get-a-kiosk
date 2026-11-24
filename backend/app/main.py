@@ -2,12 +2,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.auth import router as staff_router
-from app.db import connect
-from app.orders import router as orders_router
-from app.staff_history import router as staff_history_router
-from app.staff_orders import router as staff_orders_router
-from app.staff_queue import router as staff_queue_router
+from app.staff.auth import router as staff_router
+from app.core.db import connect
+from app.customer.orders import router as orders_router
+from app.staff.history import router as staff_history_router
+from app.staff.status import router as staff_orders_router
+from app.staff.queue import router as staff_queue_router
 
 app = FastAPI(title="Get A API")
 app.include_router(staff_router)

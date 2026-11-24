@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import seed as seed_module
-from app import auth
-from app.db import connect
+from app.staff import auth
+from app.core.db import connect
 from app.main import app
-from app.validation import (
+from app.customer.validation import (
     BODY_REASON, ITEMS_REASON, NAME_REASON, OBJECT_REASON, QUANTITY_REASON, REQUIRED_REASON,
     RESULT_REASON, SWEETNESS_REASON, UNAVAILABLE_VARIANT, VALIDATION_STATUS, VARIANT_REASON,
 )

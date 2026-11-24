@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, createOrder, fetchMenu, getSavedToken, saveToken } from './orderApi.js'
-import { BackButton, Cup, Logo, PAGE, Stepper } from './ui.jsx'
+import { BackButton, Cup, Logo, PAGE, Stepper } from '../shared/ui.jsx'
 
 const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
 const SWEETNESS_OPTIONS = [0, 25, 50, 100]

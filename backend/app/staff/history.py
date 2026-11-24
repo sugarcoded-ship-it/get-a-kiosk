@@ -1,17 +1,17 @@
 """Staff order history (PLAN step 11, history part): GET /staff/orders. Staff only, read-only.
 
 Lists every order of one business day, in any status, newest first. The business day is the
-queue_date for paid orders and the Bangkok date of created_at otherwise (see shop_time.py). The
-queue and the status changes live elsewhere (staff_orders.py); this module only reads.
+queue_date for paid orders and the Bangkok date of created_at otherwise (see core/shop_time.py). The
+queue and the status changes live elsewhere (staff/status.py); this module only reads.
 """
 import re
 from datetime import date as Date
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.auth import require_staff
-from app.db import connect
-from app.shop_time import BUSINESS_DAY_SQL, today_in_bangkok
+from app.staff.auth import require_staff
+from app.core.db import connect
+from app.core.shop_time import BUSINESS_DAY_SQL, today_in_bangkok
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 

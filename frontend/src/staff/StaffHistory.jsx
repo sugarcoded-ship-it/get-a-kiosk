@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchHistory, UnauthorizedError } from './staffApi.js'
-import { FONT } from './ui.jsx'
+import { FONT } from '../shared/ui.jsx'
 
 // Staff order history (/staff/history). Read-only: no status buttons here.
 // Every price and total shown comes from the server.

@@ -9,9 +9,9 @@ from datetime import timedelta, timezone
 
 from fastapi import APIRouter, HTTPException
 
-from app import auth
-from app.db import connect
-from app.validation import (
+from app.staff import auth
+from app.core.db import connect
+from app.customer.validation import (
     UNAVAILABLE_VARIANT, VALIDATION_STATUS, OrderIn, PaymentIn, ValidationRoute,
 )
 

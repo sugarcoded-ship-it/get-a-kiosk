@@ -7,7 +7,7 @@ import {
   OrderNotFoundError,
   payOrder,
 } from './orderApi.js'
-import { Cup, Logo, PAGE } from './ui.jsx'
+import { Cup, Logo, PAGE } from '../shared/ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).

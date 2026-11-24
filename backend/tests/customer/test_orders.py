@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import seed as seed_module
-from app import auth
-from app.db import connect
+from app.staff import auth
+from app.core.db import connect
 from app.main import app
 
 

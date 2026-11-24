@@ -7,8 +7,8 @@ midnight; a READY order leaves only through Collected.
 """
 from fastapi import APIRouter, Depends
 
-from app.auth import require_staff
-from app.db import connect
+from app.staff.auth import require_staff
+from app.core.db import connect
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 

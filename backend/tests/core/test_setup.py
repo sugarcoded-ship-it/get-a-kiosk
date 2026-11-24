@@ -5,9 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import seed as seed_module
-from app.db import connect
+from app.core.db import connect
 from app.main import app
-from app.security import verify_password
+from app.core.security import verify_password
 
 EXPECTED_TABLES = {
     "menu_items",

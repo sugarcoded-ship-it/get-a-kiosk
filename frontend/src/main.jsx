@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import OrderPage from './OrderPage.jsx'
-import OrderStatus from './OrderStatus.jsx'
-import StaffApp from './StaffApp.jsx'
+import OrderPage from './customer/OrderPage.jsx'
+import OrderStatus from './customer/OrderStatus.jsx'
+import StaffApp from './staff/StaffApp.jsx'
 
 // Tiny router (no extra library): /staff... shows the staff pages, /order/<token> shows one
 // customer's order status, everything else shows the customer menu and ordering page.

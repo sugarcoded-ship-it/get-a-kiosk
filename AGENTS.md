@@ -7,17 +7,22 @@
 - Windows: `requirements.txt` pins `uvloop`, which has no Windows support, so `pip install -r requirements.txt` may fail there; install the other packages without it or ask the team.
 
 ## Relevant files
+- Folders are grouped by job: `core/` (shared helpers), `customer/` (no login), `staff/` (staff only), in both `backend/app/` and `backend/tests/`; the frontend uses `shared/`, `customer/` and `staff/` in `frontend/src/`.
 - `backend/app/main.py`: FastAPI app, CORS, `GET /health`, `GET /menu`.
-- `backend/app/auth.py`: staff login/logout, `GET /staff/me`, `require_staff` dependency, session length and login attempt limit, `utc_now()` (the only clock read, replaced in tests).
-- `backend/app/db.py`: database connection (`GETA_DB` overrides the path), foreign keys on.
-- `backend/app/security.py`: password hashing (PBKDF2-SHA256).
 - `backend/app/schema.sql`: all tables and constraints (menu, variants, staff, sessions, orders, order items).
+- `backend/app/core/db.py`: database connection (`GETA_DB` overrides the path), foreign keys on.
+- `backend/app/core/security.py`: password hashing (PBKDF2-SHA256).
+- `backend/app/core/shop_time.py`: Bangkok time and the business day of an order.
+- `backend/app/customer/orders.py`: create order, simulated payment, view own order by `customer_token`.
+- `backend/app/customer/validation.py`: every order and payment input rule; invalid input → 400 with a reason.
+- `backend/app/staff/auth.py`: staff login/logout, `GET /staff/me`, `require_staff` dependency, session length and login attempt limit, `utc_now()` (the only clock read, replaced in tests).
+- `backend/app/staff/queue.py`, `history.py`, `status.py`: staff queue, order history, and status changes (Start, Done, Collected, Can't make).
 - `backend/seed.py`: creates tables and loads `backend/data/menu.json` and `backend/data/staff.json`.
-- `backend/tests/test_setup.py`: schema, seed and menu tests.
-- `backend/tests/test_auth.py`: staff login tests (EVIDENCE.md SL-N, SL-R, SL-B, SL-A).
+- `backend/tests/core/`, `customer/`, `staff/`: tests for the matching code, e.g. `backend/tests/core/test_setup.py` (schema, seed and menu) and `backend/tests/staff/test_auth.py` (EVIDENCE.md SL-N, SL-R, SL-B, SL-A).
 - `frontend/src/main.jsx`: picks customer pages or `/staff` pages.
-- `frontend/src/App.jsx`: customer menu page.
-- `frontend/src/StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx`, `staffApi.js`: staff pages and staff API helpers.
+- `frontend/src/shared/`: `apiBase.js` (API address) and `ui.jsx` (shared UI pieces).
+- `frontend/src/customer/`: `OrderPage.jsx` (menu and ordering), `OrderStatus.jsx` (payment and order status), `orderApi.js`.
+- `frontend/src/staff/`: `StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx` (queue), `StaffHistory.jsx`, `staffApi.js`.
 - `.github/workflows/ci.yml`: CI for backend tests and frontend lint/build.
 - `README.md`, `PLAN.md`, `EVIDENCE.md`: project documents written by the team.
 
