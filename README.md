@@ -11,7 +11,7 @@
   | Pakawun   Jindawut          | 6681453    | `Pakawun` |
 
 - Intended users and problem:
-  - **Customers** of Get A, a drink shop. They order and pay at a self-order kiosk in the shop, without creating an account, and get a queue number to collect their drink.
+  - **Customers** of Get A, a drink shop. They order and pay on their own phone, without creating an account, and get a queue number to collect their drink.
   - **Shop staff** log in to see paid orders in queue order and prepare them.
   - **Problem:** at busy times, one staff member has to take orders, handle payment and make drinks at the same time. Customers wait in line just to order, and spoken orders (option, size, sweetness) can be misheard. The kiosk lets customers enter their own order and pay, so staff can focus on making drinks from a clear list.
 ## Core workflow and scope
@@ -19,6 +19,7 @@
 - Feature 2: logged-in shop staff see paid orders in a queue and move each one Start → Done → Collected (or "Can't make"); the customer's status page follows each change.
 - Supporting: staff login (8-hour sessions, login attempt limit) protects every shop action.
 - Supporting: staff order history (`/staff/history`, `GET /staff/orders`): every order of one Bangkok day in any status, newest first, with a date and status filter; read-only.
+- Supporting: a customer can see all their active orders from the same browser: "View active orders (n)" on the menu opens "Your orders" (`/orders`); each order's status page has "← Back to menu".
 - Important behaviour rules:
   - Prices come only from the server (`backend/data/menu.json` → SQLite); the server calculates totals.
   - Pickup name: 1–20 characters after trimming; quantity 1–10 per item; sweetness 0 / 25 / 50 / 100 %.
@@ -53,7 +54,7 @@
 - Run (two terminals):
   - Backend: `cd backend`, activate `.venv`, `uvicorn app.main:app --reload` → http://localhost:8000
   - Frontend: `cd frontend`, `npm run dev` → customer menu at http://localhost:5173, staff pages at http://localhost:5173/staff
-  - Optional: `GETA_DB` sets the database file; `VITE_API_URL` sets the API address (default `http://localhost:8000`).
+  - Optional: `GETA_DB` sets the database file; `VITE_API_URL` sets the API address (default `/api`, which the Vite dev server proxies to `http://localhost:8000`).
 - Test:
   - Backend: `cd backend && pytest -v`
   - Frontend: `cd frontend && npm run lint && npm run build`
@@ -78,3 +79,5 @@
   - `seed.py` never deletes drinks that are removed from `menu.json` (old orders may reference them).
   - `backend/requirements.txt` pins `uvloop`, which does not install on Windows (see AGENTS.md).
   - No deployment setup (HTTPS, production database, production CORS); local use only.
+  - Each customer is assumed to use their own phone: the browser remembers the orders it placed (at most 10, for 24 hours), so on a shared device the next person would see earlier customers' orders.
+  - The customer token is part of the order link (`/order/<token>`), so it appears in the browser history and address bar; anyone with the link can see that order (no login needed).

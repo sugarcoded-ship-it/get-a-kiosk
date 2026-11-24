@@ -176,6 +176,45 @@ Setup for every automated check: a fresh test database with the menu and the tes
 - Actual result: desktop checked in the browser (2026-11-23): the /staff/history page showed the table with date and status filters, "2 orders", status badges, items with options and sweetness, totals, "—" for missing queue number / paid time, "Created 20:31" in Bangkok time, and the footnote. Phone layout: not checked yet.
 - Correction and rerun, if needed: Pending
 
+### Multiple active orders
+
+Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.py`, `uvicorn app.main:app --reload`. Terminal 2: `cd frontend`, `npm run dev`. Open http://localhost:5173 in a phone-sized window; staff actions at http://localhost:5173/staff in another browser. The frontend has no test runner, so these checks are manual. Automated checks run for step 21 (2026-11-24): `npm run lint` (0 warnings) and `npm run build` pass; `pytest -v` → 259 passed before and after (backend unchanged).
+
+#### MO-N — Multiple orders: normal case
+- Behaviour being checked: a customer with several orders in one browser can find and open every active one.
+- Expected outcome, written after the step 21 code, before the manual check: after paying order A and then order B, the menu shows "View active orders (2)", which opens "Your orders" (/orders) with B then A, each with its queue number, short status and drink names; tapping a row opens that order's status page; B's page says "1 order ahead of you — your order #<A's queue number>" and shows no list of other orders; "← Back to menu" on a status page returns to the menu and the order is still counted and listed.
+- Test reference and command, or manual steps: place and pay A, then B; check the menu button and /orders; open each row; read the orders-ahead text on B; press "← Back to menu" and check the count.
+- Actual result: Pending — manual check not done yet.
+- Correction and rerun, if needed: Pending
+
+#### MO-R — Multiple orders: rejected action
+- Behaviour being checked: finished or unknown orders leave the list, and nothing else removes one.
+- Expected outcome, written after the step 21 code, before the manual check: an order that becomes COLLECTED or CANCELLED (seen on its page, or on /orders within 30 s) or whose token the server answers with 404 is removed from the list and the menu count drops; "Start a new order" on a failed payment removes only that order; going back to the menu, a network error or a stopped backend never removes an order (rows show "Couldn't load right now" and fill in again once the backend is back).
+- Test reference and command, or manual steps: with /orders open, staff Start → Done → Collected on one order and "Can't make" on another; change one token inside `geta.orders` in DevTools → Local Storage and reload; press "Start a new order" on a failed payment; stop the backend, reload /orders, restart it.
+- Actual result: Pending — manual check not done yet.
+- Correction and rerun, if needed: Pending
+
+#### MO-B — Multiple orders: boundary / interaction
+- Behaviour being checked: one order, no orders, unpaid orders, the limits, and an order saved before step 21.
+- Expected outcome, written after the step 21 code, before the manual check: with exactly one active order the button reads "View active orders (1)" and still opens the list; with none the button is hidden and /orders shows "No active orders" with a link to the menu; unpaid orders (PENDING_PAYMENT, PAYMENT_FAILED) stay listed as "Not paid yet"; at most 10 orders are kept (the newest) and entries older than 24 h are dropped; an order saved under the old single key `geta.orderToken` appears in the list once and the old key is removed; a page refresh keeps the list; in a private window ordering and paying still work.
+- Test reference and command, or manual steps: one paid order → press the button; finish every order → check the menu and /orders; pay one order with "Simulate payment failure"; in DevTools delete `geta.orders`, set `geta.orderToken` to an active order's token and reload the menu; refresh each page; repeat an order in a private window.
+- Actual result: Pending — manual check not done yet. Storage rules only (newest first, cap of 10, 24 h, old key moved and removed, broken JSON, blocked storage): 10 of 10 checks passed in a throwaway Node script with a fake localStorage on `orderStorage.js` (2026-11-24; script not kept in the repo).
+- Correction and rerun, if needed: Pending
+
+#### MO-A — Multiple orders: access
+- Behaviour being checked: no login is needed, and a browser lists only the orders it placed.
+- Expected outcome, written after the step 21 code, before the manual check: the menu, /orders and every status page work without a login; another browser that placed no orders shows no "View active orders" button and "No active orders" on /orders, even while the first browser has active orders; opening an order's link (/order/<token>) in another browser shows that order but does not add it to that browser's list.
+- Test reference and command, or manual steps: place an order in browser 1; open the menu and /orders in browser 2; paste browser 1's order link into browser 2, then check browser 2's menu and /orders.
+- Actual result: Pending — manual check not done yet.
+- Correction and rerun, if needed: Pending
+
+#### MO-M — Multiple orders: manual check in the browser
+- Behaviour being checked: the new controls work for a person on a phone and with a keyboard.
+- Expected outcome, written after the step 21 code, before the manual check: at phone width "← Back to menu" is at the top of the queue (paid, making, ready), payment failed, collected, cancelled and not-found screens, is easy to tap (at least 44 px) and works with Tab + Enter; it is not on the dark mock payment screen (its existing "Cancel" goes to the menu and the order stays "Not paid yet"); the menu button and the /orders rows look like the other customer pages and nothing scrolls sideways.
+- Test reference and command, or manual steps: browser device mode or a phone on the same Wi-Fi; go through each status screen and use the keyboard on one of them.
+- Actual result: Pending — manual check not done yet.
+- Correction and rerun, if needed: Pending
+
 ## Member contributions
 ### [Student name — each member writes their own entry]
 - My technical contribution: [what I implemented, tested, debugged or integrated]
