@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ApiError, createOrder, fetchMenu, getSavedToken, saveToken } from './orderApi.js'
+import { ApiError, createOrder, fetchMenu } from './orderApi.js'
+import { addOrder } from './orderStorage.js'
+import { useSavedOrders } from './savedOrders.js'
 import { BackButton, Cup, Logo, PAGE, Stepper } from '../shared/ui.jsx'
 
 const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
@@ -18,7 +20,7 @@ function lineKey(line) {
 
 // ---------- Screen 1: menu ----------
 function MenuScreen({ menu, cart, onPick, onViewOrder }) {
-  const savedToken = getSavedToken()
+  const { orders: active, loaded } = useSavedOrders() // this browser's unfinished orders
   const categories = [...new Set(menu.map((d) => d.category))]
   const [category, setCategory] = useState('All')
   const shown = category === 'All' ? menu : menu.filter((d) => d.category === category)
@@ -42,12 +44,13 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
       </h1>
       <p className="mt-2 text-[#6E6257]">Order now, pick up at the kiosk.</p>
 
-      {savedToken && (
+      {/* Always opens the list, even for one order, so the label always matches what opens. */}
+      {loaded && active.length > 0 && (
         <a
-          href={`/order/${encodeURIComponent(savedToken)}`}
+          href="/orders"
           className="mt-4 block rounded-[18px] border-2 border-[#2B1D14] bg-white p-3 text-center font-bold"
         >
-          View your current order →
+          View active orders ({active.length})
         </a>
       )}
 
@@ -237,7 +240,7 @@ function OrderScreen({ cart, onBack, onQuantity, onPlaced }) {
           sweetness_percent: l.sweetness,
         })),
       )
-      saveToken(order.customer_token)
+      addOrder(order.customer_token)
       onPlaced(order.customer_token)
     } catch (err) {
       setError(err instanceof ApiError && err.reason ? err.reason : 'Could not place the order. Please try again.')

@@ -23,11 +23,12 @@
 | 13 | Staff queue page replaces placeholder staff home | `frontend/src/StaffHome.jsx` (+ `fetchQueue`, `changeStatus` in `staffApi.js`) | M1; queue page parts of F2-N, F2-B, F2-A | Done (bd051fb) |
 | 14 | Full walkthrough on phone + laptop | whole app | M1 | Not started |
 | 15 | Order history uses the business day (queue_date if paid, otherwise the Bangkok date of created_at); shared Bangkok time helpers | `backend/app/shop_time.py`, `staff_history.py`; tests in `test_shop_time.py`, `test_staff_history.py` | OH-N, OH-B | Done (4bc572d) |
-| 16 | Order input validation: one place for order/payment input rules, one status code with a clear reason, reject quantity `"2"` / `1.0` | `backend/app/validation.py`, minimal change in `orders.py`; tests in `test_validation.py` | F1-R | Done (<hash>) |
+| 16 | Order input validation: one place for order/payment input rules, one status code with a clear reason, reject quantity `"2"` / `1.0` | `backend/app/validation.py`, minimal change in `orders.py`; tests in `test_validation.py` | F1-R | Done (2562bf2) |
 | 17 | Persistence and data-integrity tests: survives a new app instance, re-seed keeps orders, a menu price change leaves old orders unchanged, concurrent payments get distinct queue numbers, double-pay gives one number | `backend/tests/test_persistence.py` *(suggested)* | (to be added) | Not started |
 | 18 | Mark a drink option sold out (optional) | staff endpoint for `menu_variants.available` + small staff page *(suggested)* | (to be added) | Not started |
 | 19 | Shop opening hours Mon–Sat; orders rejected when closed (optional) | `data/shop_hours.json`, `shop_time.py`, check in `orders.py` *(suggested)* | (to be added) | Not started |
-| 20 | Files grouped by job (core, customer, staff); unused `App.jsx` removed; no behaviour change | `backend/app/`, `backend/tests/`, `frontend/src/` (imports and paths only) | all tests in `backend/tests/`; `npm run lint`, `npm run build` | Done (<hash>) |
+| 20 | Files grouped by job (core, customer, staff); unused `App.jsx` removed; no behaviour change | `backend/app/`, `backend/tests/`, `frontend/src/` (imports and paths only) | all tests in `backend/tests/`; `npm run lint`, `npm run build` | Done (dccbe4a) |
+| 21 | Customer can return to all their active orders: the browser keeps a list of the orders it placed (newest first, at most 10, none older than 24 h; the old single saved order is moved into it); "View active orders (n)" on the menu (hidden when there are none) always opens the new "Your orders" page (`/orders`); "← Back to menu" on the order status screens; the orders-ahead text says which ones are the customer's own ("your order #n"); COLLECTED, CANCELLED or unknown (404) orders are removed, a network error never removes one | `frontend/src/customer/orderStorage.js`, `savedOrders.js`, `OrderRows.jsx`, `OrdersPage.jsx`, `OrderPage.jsx`, `OrderStatus.jsx`, `orderApi.js`; `frontend/src/main.jsx`; `frontend/src/shared/ui.jsx` | MO-N, MO-R, MO-B, MO-A, MO-M | Done (<hash>) |
 
 ## Plan review
 - What the AI suggested for this plan:
@@ -40,8 +41,13 @@
   - **Daily queue number:** restarts at 1 each Bangkok day, based on the payment time, with
     timestamps stored in UTC.
   - **Two kinds of access:** a shop session token (`Authorization: Bearer`, expires after
-    8 hours) for staff, and a random `customer_token` (`X-Customer-Token`) that only opens
-    the customer's own order and is never returned to the shop.
+    8 hours) for staff, and a random `customer_token` that is part of the order URL
+    (`/order/<token>` in the app, `/orders/{token}` in the API), only opens the customer's
+    own order and is never returned to the shop.
+  - **"View active orders" always opens the list:** even with one active order, so the customer sees the same screen every time and the button's label matches what opens; the cost is one extra tap when there is only one order.
+  - **Each customer uses their own phone:** the browser keeps the orders it placed; this assumes one device per customer (the shop has no shared tablet or kiosk); on a shared device the next person would see earlier customers' orders.
+  - **One list of orders:** the list lives only on `/orders`; status pages link back to the menu instead of repeating it.
+  - **A network error never removes an order:** only COLLECTED, CANCELLED or 404 remove one; entries older than 24 h or beyond 10 are dropped.
 - What we changed or confirmed, and why:
   - **Real menu instead of placeholder:** replaced the placeholder menu (5 drinks, one price
     each) with all 45 drinks from the real Get A board (80 price options) and
@@ -76,11 +82,14 @@
 - 2026-11-21: step 12 done; `pytest -v` → 143 passed.
 - 2026-11-21: step 11 queue done; `pytest -v` → 158 passed.
 - 2026-11-21: step 13 done; `npm run lint` and `npm run build` pass; checked in the browser.
-- Remaining: step 14.
+- Remaining: steps 14 and 17; optional steps 18 and 19 (none started).
 - Revisions:
   - 2026-11-19: EVIDENCE.md F1-N, F1-B and M1 examples changed from the placeholder menu (Iced Latte 45 ฿ + Thai Milk Tea 40 ฿ = 85 ฿) to real `menu.json` drinks, Latte · Iced × 1 (40 ฿) + Milk Tea · Iced · L × 2 (60 ฿) = 100 ฿, before steps 8–9 are built; S1 rewritten for the real schema (6 tables, 45 items, 80 variants, admin). Decided by [who].
   - 2026-11-21: step 12 rules changed before the code was written: "Can't make" now works on PAID and PREPARING orders (was PAID only), and on a READY order it is refused (409); Start saves no time (there is no started_at column, so no schema change); a status change on an order id that doesn't exist → 404. EVIDENCE.md F2-N, F2-R and F2-B were updated to match, but only after the step 12 tests were written. Decided by Waranyu Chunhachatcharachai 6681376
   - 2026-11-23: order history now groups orders by business day (queue_date for paid orders, the Bangkok date of created_at otherwise) via the new `backend/app/shop_time.py`; found because the queue and the history used different days across midnight (an order created 23:59:50 and paid 00:00:10 got queue #1 of the new day but was listed on the previous day). EVIDENCE.md OH-N and OH-B were updated to match, after the change. Decided by Natthakul Yikusung 6680972
   - 2026-11-23: step 16: customer order input rules moved into `backend/app/validation.py`; invalid order or payment input now returns 400 with {"detail": reason} everywhere on the orders router (was a mix of 422 from FastAPI and 400 from `orders.py`); quantity and variant_id must be strict integers, because Pydantic's lax mode had accepted quantity "2", 1.0 and true; the customer pages show the reason. `test_orders.py` payment test changed from 422 to 400 (teammate's test; owner asked to review the PR). EVIDENCE.md F1-R was updated to match, after the change. Decided by Natthakul Yikusung 6680972
   - 2026-11-24: files grouped by job instead of one flat folder, so each folder matches who owns it and a change usually touches one folder. Backend: `app/core/` (db.py, security.py, shop_time.py), `app/customer/` (orders.py, validation.py), `app/staff/` (auth.py; staff_queue.py → queue.py, staff_history.py → history.py, staff_orders.py → status.py); tests in `tests/core/`, `tests/customer/`, `tests/staff/` (test file names unchanged). Frontend: `src/shared/` (apiBase.js, ui.jsx), `src/customer/` (OrderPage.jsx, OrderStatus.jsx, orderApi.js), `src/staff/` (Staff*.jsx, staffApi.js); unused `App.jsx` removed (not imported since e4e40be). Imports only, no behaviour change: `pytest -v` → 259 passed before and after, `npm run lint` and `npm run build` pass; the move alone gives the same bundle, and removing `App.jsx` only drops CSS for classes no other file uses (18.66 → 18.26 kB). Paths in rows 1–19 and earlier entries are the paths at the time. Decided by Natthakul Yikusung 6680972
+  - 2026-11-24: found during a manual check: a customer with two paid orders could only see the latest one; the status page said "1 order ahead" but that was the customer's own earlier order, which they could no longer open. Added step 21 and moved it before step 17, because it affects customers directly, while step 17 adds tests for behaviour that already works. Decided by Waranyu Chunhachatcharachai 6681376
+  - 2026-11-24: step 21 built: the browser keeps a list of the orders it placed instead of only the last one; "View active orders (n)" on the menu opens the new "Your orders" page (`/orders`); the order status screens got "← Back to menu"; the orders-ahead text names the customer's own orders ("your order #n"). A "Your other orders" list was first added to the status pages and then removed, so the list of orders lives in one place (`/orders`). Frontend only: `pytest -v` → 259 passed before and after; `npm run lint` and `npm run build` pass; manual check not done yet. Decided by Waranyu Chunhachatcharachai 6681376
+  - 2026-11-24: Docs corrected to match the code: the customer token is in the URL, not an X-Customer-Token header (`/order/<token>` in the app, `GET /orders/{token}` and `POST /orders/{token}/pay` in the API). Decided by Waranyu Chunhachatcharachai 6681376
   - [other changes to the approach]

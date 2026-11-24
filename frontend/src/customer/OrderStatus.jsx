@@ -1,20 +1,42 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  ApiError,
-  clearSavedToken,
-  fetchOrder,
-  getSavedToken,
-  OrderNotFoundError,
-  payOrder,
-} from './orderApi.js'
-import { Cup, Logo, PAGE } from '../shared/ui.jsx'
+import { ApiError, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
+import { removeOrder } from './orderStorage.js'
+import { FINISHED, useSavedOrders } from './savedOrders.js'
+import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).
 const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
 const POLL_MS = 5000
 
-function Shell({ children }) {
+// The customer's own orders among the `orders_ahead`: the same rule the server counts with (same
+// queue day, smaller queue number, still PAID or PREPARING), applied to their other saved orders.
+// Capped at orders_ahead so slightly old data can never claim more than the server counted.
+function ownOrdersAhead(order, others) {
+  const ahead = order.orders_ahead ?? 0
+  return others
+    .map((o) => o.order)
+    .filter(
+      (o) =>
+        o &&
+        ['PAID', 'PREPARING'].includes(o.status) &&
+        o.queue_date === order.queue_date &&
+        o.queue_number < order.queue_number,
+    )
+    .map((o) => o.queue_number)
+    .sort((a, b) => a - b)
+    .slice(0, ahead)
+}
+
+function aheadText(ahead, mine) {
+  const numbers = mine.map((n) => `#${n}`).join(', ')
+  if (mine.length === 0) return ''
+  if (mine.length === 1 && ahead === 1) return ` — your order ${numbers}`
+  if (mine.length === ahead) return ` — all yours (${numbers})`
+  return ` — ${mine.length} ${mine.length === 1 ? 'is' : 'are'} yours (${numbers})`
+}
+
+export function Shell({ children }) {
   return (
     <main className={PAGE}>
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
@@ -121,9 +143,10 @@ function PaymentScreen({ order, token, onResult }) {
 }
 
 // ---------- Payment failed ----------
-function FailedScreen({ order, onRetry }) {
+function FailedScreen({ order, token, onRetry }) {
   return (
     <Shell>
+      <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#F4E4E1] text-5xl text-[#A33B2A]">
           ✕
@@ -145,7 +168,7 @@ function FailedScreen({ order, onRetry }) {
         <button
           type="button"
           onClick={() => {
-            clearSavedToken()
+            removeOrder(token) // the customer gave up on this unpaid order
             goHome()
           }}
           className="w-full rounded-[20px] border border-[#E7DED2] bg-white p-4 text-lg font-bold"
@@ -163,6 +186,7 @@ function CollectedScreen({ order }) {
   const cups = order.items.filter((i) => !seen.has(i.name) && seen.add(i.name))
   return (
     <Shell>
+      <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#E3EDE5] text-5xl text-[#4A6B52]">
           ✓
@@ -181,10 +205,7 @@ function CollectedScreen({ order }) {
       </div>
       <button
         type="button"
-        onClick={() => {
-          clearSavedToken()
-          goHome()
-        }}
+        onClick={goHome}
         className="w-full rounded-[20px] bg-[#2B1D14] p-4 text-lg font-bold text-white"
       >
         Order again
@@ -195,13 +216,15 @@ function CollectedScreen({ order }) {
 }
 
 // ---------- Paid / making / ready ----------
-function QueueScreen({ order }) {
+function QueueScreen({ order, others }) {
   const ready = order.status === 'READY'
+  const mine = ownOrdersAhead(order, others)
   const current = STEP_INDEX[order.status] ?? 0
   const names = order.items.map((i) => i.name).join(', ')
   return (
     <Shell>
-      <div className="flex items-center justify-between">
+      <BackToMenu />
+      <div className="mt-4 flex items-center justify-between">
         <span className="text-lg font-extrabold">Hi {order.customer_name}</span>
         <span className="flex items-center gap-2 text-sm font-semibold text-[#4A6B52]">
           <span className="h-2 w-2 rounded-full bg-[#4A6B52]" /> Live updates
@@ -255,8 +278,8 @@ function QueueScreen({ order }) {
       ) : (
         <p className="mt-4 rounded-[20px] border border-[#E7DED2] bg-white p-4 text-[#6E6257]">
           <span className="mr-2 text-2xl font-extrabold text-[#8A5A2B]">{order.orders_ahead ?? 0}</span>
-          {order.orders_ahead === 1 ? 'order' : 'orders'} ahead of you. We’ll show it here the moment it’s
-          ready.
+          {order.orders_ahead === 1 ? 'order' : 'orders'} ahead of you
+          {aheadText(order.orders_ahead ?? 0, mine)}. We’ll show it here the moment it’s ready.
         </p>
       )}
     </Shell>
@@ -297,14 +320,19 @@ export default function OrderStatus({ token }) {
     return () => clearInterval(id)
   }, [status, load])
 
-  // Forget the saved token once this order can't be followed any more: the server doesn't know it
-  // (e.g. the database was re-seeded) or it is finished (COLLECTED / CANCELLED). Otherwise the menu
-  // keeps offering a dead or finished "View your current order" link. Only when the saved token is
-  // this one: opening some other link must not erase a different, still-active saved order.
-  const finished = status === 'COLLECTED' || status === 'CANCELLED'
+  // Forget this order once it can't be followed any more: the server doesn't know it (e.g. the
+  // database was re-seeded) or it is finished (COLLECTED / CANCELLED). Otherwise the menu would keep
+  // counting a dead or finished order in "View active orders". Only this order is removed; the
+  // customer's other saved orders stay.
+  const finished = FINISHED.includes(status)
   useEffect(() => {
-    if ((state === 'notfound' || finished) && getSavedToken() === token) clearSavedToken()
+    if (state === 'notfound' || finished) removeOrder(token)
   }, [state, finished, token])
+
+  // The customer's other saved orders, only for "your order #n" in the orders-ahead text. Loaded
+  // when the page opens and again whenever the count ahead changes (no 30 s refresh): one of their
+  // own orders leaving the queue always changes that count.
+  const { orders: others } = useSavedOrders(token, order?.orders_ahead, { poll: false })
 
   if (state === 'loading')
     return (
@@ -316,12 +344,12 @@ export default function OrderStatus({ token }) {
   if (state === 'notfound')
     return (
       <Shell>
-        <Logo />
-        <div className="mt-6 space-y-4">
+        <BackToMenu />
+        <div className="mt-4">
+          <Logo />
+        </div>
+        <div className="mt-6">
           <Message>Order not found. Check your link.</Message>
-          <a href="/" className="block text-center underline">
-            ← Back to menu
-          </a>
         </div>
       </Shell>
     )
@@ -343,26 +371,24 @@ export default function OrderStatus({ token }) {
   if (order.status === 'PENDING_PAYMENT' || (order.status === 'PAYMENT_FAILED' && retrying))
     return <PaymentScreen order={order} token={token} onResult={handleResult} />
   if (order.status === 'PAYMENT_FAILED')
-    return <FailedScreen order={order} onRetry={() => setRetrying(true)} />
+    return <FailedScreen order={order} token={token} onRetry={() => setRetrying(true)} />
   if (order.status === 'COLLECTED') return <CollectedScreen order={order} />
   if (order.status === 'CANCELLED')
     return (
       <Shell>
+        <BackToMenu />
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <h1 className="text-[26px] font-extrabold">Sorry, we can’t make this order</h1>
           <p className="mt-2 text-[#6E6257]">Please ask the shop, or start a new order.</p>
         </div>
         <button
           type="button"
-          onClick={() => {
-            clearSavedToken()
-            goHome()
-          }}
+          onClick={goHome}
           className="w-full rounded-[20px] bg-[#2B1D14] p-4 text-lg font-bold text-white"
         >
           Start a new order
         </button>
       </Shell>
     )
-  return <QueueScreen order={order} />
+  return <QueueScreen order={order} others={others} />
 }

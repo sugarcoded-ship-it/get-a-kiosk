@@ -19,9 +19,9 @@
 - `backend/app/staff/queue.py`, `history.py`, `status.py`: staff queue, order history, and status changes (Start, Done, Collected, Can't make).
 - `backend/seed.py`: creates tables and loads `backend/data/menu.json` and `backend/data/staff.json`.
 - `backend/tests/core/`, `customer/`, `staff/`: tests for the matching code, e.g. `backend/tests/core/test_setup.py` (schema, seed and menu) and `backend/tests/staff/test_auth.py` (EVIDENCE.md SL-N, SL-R, SL-B, SL-A).
-- `frontend/src/main.jsx`: picks customer pages or `/staff` pages.
+- `frontend/src/main.jsx`: picks the page from the path: `/staff...` (staff pages), `/order/<token>` (one order's status), `/orders` (the customer's active orders), otherwise the menu.
 - `frontend/src/shared/`: `apiBase.js` (API address) and `ui.jsx` (shared UI pieces).
-- `frontend/src/customer/`: `OrderPage.jsx` (menu and ordering), `OrderStatus.jsx` (payment and order status), `orderApi.js`.
+- `frontend/src/customer/`: `OrderPage.jsx` (menu and ordering, "View active orders (n)"), `OrderStatus.jsx` (payment and order status), `OrdersPage.jsx` (`/orders`, "Your orders"), `OrderRows.jsx` (the order rows on that page), `savedOrders.js` (loads the saved orders, removes finished or unknown ones), `orderStorage.js` (the list of orders this browser placed, in localStorage), `orderApi.js`.
 - `frontend/src/staff/`: `StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx` (queue), `StaffHistory.jsx`, `staffApi.js`.
 - `.github/workflows/ci.yml`: CI for backend tests and frontend lint/build.
 - `README.md`, `PLAN.md`, `EVIDENCE.md`: project documents written by the team.

@@ -62,29 +62,4 @@ export async function payOrder(token, result) {
   return res.json()
 }
 
-// The customer's latest order token is remembered in this browser so they can find it again.
-const SAVED_KEY = 'geta.orderToken'
-
-export function getSavedToken() {
-  try {
-    return localStorage.getItem(SAVED_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function saveToken(token) {
-  try {
-    localStorage.setItem(SAVED_KEY, token)
-  } catch {
-    // storage blocked: the link in the address bar still works
-  }
-}
-
-export function clearSavedToken() {
-  try {
-    localStorage.removeItem(SAVED_KEY)
-  } catch {
-    // nothing to clear
-  }
-}
+// The orders this browser placed are remembered in orderStorage.js.
