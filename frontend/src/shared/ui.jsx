@@ -35,6 +35,19 @@ export function Logo() {
   )
 }
 
+// A real link back to the menu (keyboard and screen-reader friendly, 44 px touch target).
+// It only navigates: the saved orders are not touched.
+export function BackToMenu() {
+  return (
+    <a
+      href="/"
+      className="inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-white px-4 font-semibold shadow-sm"
+    >
+      <span aria-hidden="true">←</span> Back to menu
+    </a>
+  )
+}
+
 export function BackButton({ onClick, label = 'Back' }) {
   return (
     <button
