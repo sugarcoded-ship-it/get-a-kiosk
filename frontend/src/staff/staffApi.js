@@ -1,5 +1,5 @@
 // Staff login API helpers. The session token is kept in localStorage (shop tablet, 8-hour expiry).
-import { API_URL } from './apiBase.js'
+import { API_URL } from '../shared/apiBase.js'
 const TOKEN_KEY = 'geta.staffToken'
 
 export class UnauthorizedError extends Error {}

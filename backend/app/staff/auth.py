@@ -12,8 +12,8 @@ from functools import lru_cache
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
-from app.db import connect
-from app.security import hash_password, verify_password
+from app.core.db import connect
+from app.core.security import hash_password, verify_password
 
 SESSION_LIFETIME = timedelta(hours=8)
 INVALID_LOGIN = "Invalid username or password"

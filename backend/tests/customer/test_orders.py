@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import seed as seed_module
-from app import auth
-from app.db import connect
+from app.staff import auth
+from app.core.db import connect
 from app.main import app
 
 
@@ -355,7 +355,7 @@ def test_orders_ahead_counts_earlier_paid_orders(client):
 def test_invalid_payment_result_rejected_and_nothing_changes(client, body):
     token = _place(client)
     before = _order_row(token)
-    assert client.post(f"/orders/{token}/pay", json=body).status_code == 422
+    assert client.post(f"/orders/{token}/pay", json=body).status_code == 400
     assert _order_row(token) == before
 
 

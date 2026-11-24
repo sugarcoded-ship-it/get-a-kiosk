@@ -14,7 +14,7 @@ All "now" reads go through auth.utc_now(), so tests can control time.
 """
 from datetime import date, datetime, timedelta, timezone
 
-from app import auth
+from app.staff import auth
 
 BANGKOK_OFFSET_HOURS = 7
 BANGKOK = timezone(timedelta(hours=BANGKOK_OFFSET_HOURS))

@@ -5,8 +5,9 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from app import auth, shop_time
-from app.shop_time import BUSINESS_DAY_SQL, bangkok_date, today_in_bangkok
+from app.core import shop_time
+from app.staff import auth
+from app.core.shop_time import BUSINESS_DAY_SQL, bangkok_date, today_in_bangkok
 
 UTC = timezone.utc
 

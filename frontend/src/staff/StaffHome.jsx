@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { changeStatus, fetchQueue, UnauthorizedError } from './staffApi.js'
-import { FONT } from './ui.jsx'
+import { FONT } from '../shared/ui.jsx'
 
 // Staff queue page (/staff, PLAN step 13). Shows GET /staff/queue in three columns and moves
 // orders with the step 12 buttons. Refreshes every few seconds so new paid orders appear.

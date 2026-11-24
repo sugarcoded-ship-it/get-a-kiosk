@@ -64,7 +64,7 @@
 
 ## Reused work and limitations
 - Libraries, starter templates, code and assets:
-  - Vite React starter template (`npm create vite`). Changed: added Tailwind CSS v4 (`@tailwindcss/vite` in `vite.config.js`, `index.css` holds only `@import "tailwindcss"`); replaced the demo `App.jsx` with the menu page that loads `/menu` from the API; added `/staff` pages (`StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx`, `staffApi.js`) and a path check in `main.jsx`; set the page title to "Get A" and added the Plus Jakarta Sans font in `index.html`; removed the demo styles and images (no `App.css` or `src/assets/`). `frontend/README.md` is still the template's.
+  - Vite React starter template (`npm create vite`). Changed: added Tailwind CSS v4 (`@tailwindcss/vite` in `vite.config.js`, `index.css` holds only `@import "tailwindcss"`); replaced the demo `App.jsx` with the menu page that loads `/menu` from the API (later replaced by `customer/OrderPage.jsx`; `App.jsx` removed 2026-11-24); added `/staff` pages (`StaffApp.jsx`, `StaffLogin.jsx`, `StaffHome.jsx`, `staffApi.js`) and a path check in `main.jsx`; set the page title to "Get A" and added the Plus Jakarta Sans font in `index.html`; removed the demo styles and images (no `App.css` or `src/assets/`). `frontend/README.md` is still the template's.
   - Tailwind CSS v4, FastAPI, uvicorn, pytest (see versions above).
   - Font: Plus Jakarta Sans (Google Fonts).
   - Menu items and prices transcribed from the Get A menu board photos (18 Nov 2026).

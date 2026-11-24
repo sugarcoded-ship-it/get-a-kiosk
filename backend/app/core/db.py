@@ -3,8 +3,8 @@ import os
 import sqlite3
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema.sql"
 DEFAULT_DB_PATH = BACKEND_DIR / "geta.db"
 
 

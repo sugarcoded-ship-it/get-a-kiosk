@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ApiError,
   clearSavedToken,
   fetchOrder,
   getSavedToken,
   OrderNotFoundError,
   payOrder,
 } from './orderApi.js'
-import { Cup, Logo, PAGE } from './ui.jsx'
+import { Cup, Logo, PAGE } from '../shared/ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).
@@ -46,8 +47,8 @@ function PaymentScreen({ order, token, onResult }) {
     setError(null)
     try {
       onResult(await payOrder(token, result))
-    } catch {
-      setError('Could not reach the server. Please try again.')
+    } catch (err) {
+      setError(err instanceof ApiError && err.reason ? err.reason : 'Could not reach the server. Please try again.')
       setPending(false)
     }
   }
