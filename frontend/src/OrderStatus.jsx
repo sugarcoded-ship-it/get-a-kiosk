@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ApiError,
   clearSavedToken,
   fetchOrder,
   getSavedToken,
@@ -46,8 +47,8 @@ function PaymentScreen({ order, token, onResult }) {
     setError(null)
     try {
       onResult(await payOrder(token, result))
-    } catch {
-      setError('Could not reach the server. Please try again.')
+    } catch (err) {
+      setError(err instanceof ApiError && err.reason ? err.reason : 'Could not reach the server. Please try again.')
       setPending(false)
     }
   }

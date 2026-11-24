@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createOrder, fetchMenu, getSavedToken, saveToken } from './orderApi.js'
+import { ApiError, createOrder, fetchMenu, getSavedToken, saveToken } from './orderApi.js'
 import { BackButton, Cup, Logo, PAGE, Stepper } from './ui.jsx'
 
 const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
@@ -239,8 +239,8 @@ function OrderScreen({ cart, onBack, onQuantity, onPlaced }) {
       )
       saveToken(order.customer_token)
       onPlaced(order.customer_token)
-    } catch {
-      setError('Could not place the order. Please try again.')
+    } catch (err) {
+      setError(err instanceof ApiError && err.reason ? err.reason : 'Could not place the order. Please try again.')
       setPending(false)
     }
   }

@@ -6,37 +6,20 @@ The customer gets a random `customer_token`, which is the only key to their own 
 import secrets
 import sqlite3
 from datetime import timedelta, timezone
-from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, field_validator
 
 from app import auth
 from app.db import connect
+from app.validation import (
+    UNAVAILABLE_VARIANT, VALIDATION_STATUS, OrderIn, PaymentIn, ValidationRoute,
+)
 
-router = APIRouter()
+# Invalid input on these routes -> VALIDATION_STATUS with a clear reason (see validation.py).
+router = APIRouter(route_class=ValidationRoute)
 
 # Shop time is Bangkok (UTC+7, no daylight saving). The queue number restarts every Bangkok day.
 BANGKOK = timezone(timedelta(hours=7))
-
-
-class OrderItemIn(BaseModel):
-    variant_id: int
-    quantity: int = Field(ge=1, le=10)
-    sweetness_percent: Literal[0, 25, 50, 100] = 100
-
-
-class OrderIn(BaseModel):
-    customer_name: str
-    items: list[OrderItemIn] = Field(min_length=1)
-
-    @field_validator("customer_name")
-    @classmethod
-    def name_length(cls, value: str) -> str:
-        value = value.strip()
-        if not 1 <= len(value) <= 20:
-            raise ValueError("customer_name must be 1-20 characters")
-        return value
 
 
 @router.post("/orders", status_code=201)
@@ -51,7 +34,7 @@ def create_order(order: OrderIn):
                 (item.variant_id,),
             ).fetchone()
             if row is None:
-                raise HTTPException(status_code=400, detail="Unknown or unavailable menu variant")
+                raise HTTPException(status_code=VALIDATION_STATUS, detail=UNAVAILABLE_VARIANT)
             priced.append((item, row["price_baht"]))
 
         total = sum(price * item.quantity for item, price in priced)
@@ -83,10 +66,6 @@ def create_order(order: OrderIn):
         "customer_name": order.customer_name,
         "total_baht": total,
     }
-
-
-class PaymentIn(BaseModel):
-    result: Literal["success", "failure"]
 
 
 def _order_view(conn: sqlite3.Connection, token: str) -> dict:
