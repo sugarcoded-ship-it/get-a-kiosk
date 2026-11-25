@@ -259,6 +259,25 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
 - Supporting evidence:
   - Order history: OH-N, OH-R, OH-B, OH-A; `pytest -v` → 99 passed (2026-11-21). Browser check OH-M not done yet.
 
+### Pakawun
+- My technical contribution:
+  - Behaviour checks: the first F1, F2 and M1 entries in EVIDENCE.md.
+  - Customer ordering and payment: `POST /orders`, `GET /orders/{token}`, `POST /orders/{token}/pay` (simulated payment, queue number on success, PAYMENT_FAILED on failure, a failed order can be paid again); 20 backend tests; the customer menu, drink details, order and pickup-name screens, the mock payment gateway and the order status page; app icons and web manifest.
+  - Saved order token: the status page forgets an order the server answers with 404 or that is COLLECTED / CANCELLED; 6 backend tests that the token keeps working with no login and that unknown or near-miss tokens get 404.
+  - Review of the customer pages after step 21: checked `OrderPage.jsx` and `OrderStatus.jsx` against the step 21 removal rules and the existing `ApiError` messages; fixed a 404 while paying.
+- References:
+  - Ordering and payment: `backend/app/customer/orders.py` (was `orders.py`), `backend/tests/customer/test_orders.py`, `frontend/src/customer/OrderPage.jsx`, `OrderStatus.jsx`, `frontend/public/` icons and manifest; commit e4e40be.
+  - Saved order token: `OrderStatus.jsx` (commit 3ab88e2), `backend/tests/customer/test_customer_token.py` (commit 2e55274).
+  - Behaviour checks: commit 22e06e6.
+  - 404 while paying: `PaymentScreen` in `frontend/src/customer/OrderStatus.jsx`; commit [hash]. Built on Waranyu's step 21 `orderStorage.js` and `savedOrders.js` (not changed by me).
+- What I inspected:
+  - 404 while paying: the AI's review of the two customer pages, which found three issues: (1) a 404 while paying showed "Could not reach the server" and kept the order, against step 21's "only COLLECTED, CANCELLED or 404 remove one" (there since e4e40be); (2) a 404 during the 5 s refresh of an order already on screen is ignored; (3) a 500 on first load says "Cannot reach the server". I checked the diff and the real test output, and a deliberate break: with the fix line removed, 6 checks failed (the network message and the order kept); restored, 28 passed.
+- My decision and reason:
+  - 404 while paying: fixed only issue (1), because it is the only one that breaks a rule in PLAN.md; (2) is minor because `/orders` and the menu still remove the order within 30 s, and (3) is wording only and older than step 21. The payment screen reuses the existing "not found" path, so removing an order stays in one place. Tested in a throwaway headless-Chrome script instead of adding a frontend test tool, because a new dependency needs the team's approval.
+- Supporting evidence:
+  - 404 while paying: MO-R; 28 of 28 browser checks passed (normal, 404, backend stopped, 409 cancelled, 404 on the only saved order); `pytest -v` → 259 passed; `npm run lint` and `npm run build` pass (2026-11-25).
+  - Ordering and payment: [F1 entries and the pytest result at the time]
+
 ## AI use
 - Tools used: [names]
 - How they helped: [tasks they supported]
