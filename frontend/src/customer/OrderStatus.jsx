@@ -59,7 +59,7 @@ function goHome() {
 }
 
 // ---------- Mock payment gateway ----------
-function PaymentScreen({ order, token, onResult }) {
+function PaymentScreen({ order, token, onResult, onNotFound }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
   const ref = `GA-${String(order.order_number).padStart(4, '0')}`
@@ -70,6 +70,8 @@ function PaymentScreen({ order, token, onResult }) {
     try {
       onResult(await payOrder(token, result))
     } catch (err) {
+      // The server doesn't know this order (404): same as on load, "Order not found" and forgotten.
+      if (err instanceof OrderNotFoundError) return onNotFound()
       setError(err instanceof ApiError && err.reason ? err.reason : 'Could not reach the server. Please try again.')
       setPending(false)
     }
@@ -369,7 +371,14 @@ export default function OrderStatus({ token }) {
   }
 
   if (order.status === 'PENDING_PAYMENT' || (order.status === 'PAYMENT_FAILED' && retrying))
-    return <PaymentScreen order={order} token={token} onResult={handleResult} />
+    return (
+      <PaymentScreen
+        order={order}
+        token={token}
+        onResult={handleResult}
+        onNotFound={() => setState('notfound')}
+      />
+    )
   if (order.status === 'PAYMENT_FAILED')
     return <FailedScreen order={order} token={token} onRetry={() => setRetrying(true)} />
   if (order.status === 'COLLECTED') return <CollectedScreen order={order} />
