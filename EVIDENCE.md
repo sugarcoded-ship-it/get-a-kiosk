@@ -16,9 +16,9 @@
 #### F1-N — Feature 1: normal case
 - Behaviour being checked: A customer orders drinks, enters a pickup name, pays through the mock gateway and receives a queue number. 
 - Expected outcome, written before AI-generated test code: customer "Natt" orders Latte · Iced × 1, 50% sweet (40 ฿) and Milk Tea · Iced · L × 2, 25% sweet (2 × 30 = 60 ฿); the order is saved as PENDING_PAYMENT with total 100 ฿ and no queue number; after "Simulate payment success" the order becomes PAID, gets the next queue number (e.g. #12 if the last paid order was #11) and records paid_at; the status page shows "#12 — Paid, in the queue" with the items and the name Natt.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: `backend/tests/customer/test_orders.py`, run with `pytest -v` in backend/: `test_create_order_without_login` (201, PENDING_PAYMENT, total 100, no queue number or queue date, items saved as 1 × 50% = 40 and 2 × 25% = 60), `test_each_order_gets_a_different_token`, `test_created_at_uses_utc_now`, `test_default_sweetness_is_100`, `test_payment_success_gives_queue_number` (PAID, queue number 1 on a fresh database, queue_date 2026-11-20, paid_at from the fake `utc_now()`, `GET /orders/{token}` shows #1), `test_failed_payment_can_be_retried`, `test_orders_ahead_counts_earlier_paid_orders`. Manual: the status page text ("Paid, in the queue", items, name) is part of M1.
+- Actual result: passed (2026-11-26, 259 passed in total, 33 of them in `test_orders.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client). The status page text is not checked by an automated test; see M1.
+- Correction and rerun, if needed: none needed.
 
 #### F1-R — Feature 1: rejected action
 - Behaviour being checked: failed payments and invalid orders never reach the shop.
@@ -30,16 +30,18 @@
 #### F1-B — Feature 1: boundary / interaction
 - Behaviour being checked: the server calculates the total itself, and queue numbers follow the order in which payments complete.
 - Expected outcome, written before AI-generated test code: if the client sends a wrong price or total (e.g. 1 ฿ for a Latte), the saved total is still calculated from menu prices (40 + 2 × 30 = 100 ฿); if order A is created before order B but B is paid first, B gets #n and A gets #n+1; paying the same order twice does not change its queue number or create a second one. Accepted boundaries: a 20-character name, quantity 10, and the name "  Natt  " saved as "Natt". Daily reset, with a fake `utc_now()`: an order paid at 2026-11-20T16:59:00Z (23:59 Bangkok, 20 Nov) gets #n with queue_date 2026-11-20; the next order paid at 2026-11-20T17:00:00Z (00:00 Bangkok, 21 Nov) gets #1 with queue_date 2026-11-21; an order paid at 2026-11-21T00:00:00Z (UTC midnight, 07:00 Bangkok) gets #2, not #1.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: `backend/tests/customer/test_orders.py`, run with `pytest -v` in backend/: `test_client_sent_prices_are_ignored` (total_baht 1 and unit prices of 1 sent by the client; saved total 100, unit prices 40 and 30), `test_queue_numbers_follow_payment_order` (A created first, B paid first → B #1, A #2), `test_paying_twice_keeps_queue_number` (same number again, the next order gets #2, a late "failure" leaves the paid order unchanged), `test_boundary_values_accepted` (20-character name, quantity 10 → 400 ฿, "  Natt  " saved as "Natt"), `test_queue_number_restarts_at_bangkok_midnight` (fake `utc_now()`: 16:58Z → #1 and 16:59Z → #2 on 2026-11-20; 17:00Z → #1 on 2026-11-21; 2026-11-21T00:00Z → #2 on 2026-11-21).
+- Actual result: passed (2026-11-26, 259 passed in total, 33 of them in `test_orders.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client).
+- Correction and rerun, if needed: none needed.
 
 #### F1-A — Feature 1: access
 - Behaviour being checked: customers do not need to log in to order, but they can only see their own order and cannot use shop actions.
 - Expected outcome, written before AI-generated test code: a customer with no login can view the menu, create an order and view that order's status; viewing an order returns only that order's details, never other customers' orders; calling the shop queue, order history or status-change endpoints without a shop login returns 401 and changes nothing.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: run with `pytest -v` in backend/.
+  - No login for customers: `test_orders.py::test_create_order_without_login`, `test_view_own_order_without_login` (name, items, total; no `customer_token` in the response), `test_token_shows_only_its_own_order` (Aom and Bee each see only their own order), `test_unknown_token_returns_404_and_changes_nothing` (3 tokens; row counts unchanged); `test_customer_token.py` (8 tests: the token follows the order through every status with no login, a cancelled order shows CANCELLED, a token from before the database was recreated → 404, near-miss tokens → 404 and nothing changes, finishing one order doesn't change another token's status, a COLLECTED token still works 30 days later); `GET /menu` without login in `tests/core/test_setup.py`.
+  - Shop endpoints without a shop login: `test_staff_queue.py::test_no_token_401_and_nothing_changes`, `test_customer_token_401_and_nothing_changes`; `test_staff_history.py::test_no_token_401_and_nothing_changes`, `test_customer_token_401_and_nothing_changes`; `test_staff_orders.py::test_buttons_need_staff_login` (12 cases: every status button with no token or a customer token → 401).
+- Actual result: passed (2026-11-26, 259 passed in total, 33 in `test_orders.py` and 8 in `test_customer_token.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client).
+- Correction and rerun, if needed: none needed.
 
 ### Feature 2 — Shop queue and order status
 
@@ -269,14 +271,14 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
   - Ordering and payment: `backend/app/customer/orders.py` (was `orders.py`), `backend/tests/customer/test_orders.py`, `frontend/src/customer/OrderPage.jsx`, `OrderStatus.jsx`, `frontend/public/` icons and manifest; commit e4e40be.
   - Saved order token: `OrderStatus.jsx` (commit 3ab88e2), `backend/tests/customer/test_customer_token.py` (commit 2e55274).
   - Behaviour checks: commit 22e06e6.
-  - 404 while paying: `PaymentScreen` in `frontend/src/customer/OrderStatus.jsx`; commit [hash]. Built on Waranyu's step 21 `orderStorage.js` and `savedOrders.js` (not changed by me).
+  - 404 while paying: `PaymentScreen` in `frontend/src/customer/OrderStatus.jsx`; commit 94af5af. Built on Waranyu's step 21 `orderStorage.js` and `savedOrders.js` (not changed by me).
 - What I inspected:
   - 404 while paying: the AI's review of the two customer pages, which found three issues: (1) a 404 while paying showed "Could not reach the server" and kept the order, against step 21's "only COLLECTED, CANCELLED or 404 remove one" (there since e4e40be); (2) a 404 during the 5 s refresh of an order already on screen is ignored; (3) a 500 on first load says "Cannot reach the server". I checked the diff and the real test output, and a deliberate break: with the fix line removed, 6 checks failed (the network message and the order kept); restored, 28 passed.
 - My decision and reason:
   - 404 while paying: fixed only issue (1), because it is the only one that breaks a rule in PLAN.md; (2) is minor because `/orders` and the menu still remove the order within 30 s, and (3) is wording only and older than step 21. The payment screen reuses the existing "not found" path, so removing an order stays in one place. Tested in a throwaway headless-Chrome script instead of adding a frontend test tool, because a new dependency needs the team's approval.
 - Supporting evidence:
   - 404 while paying: MO-R; 28 of 28 browser checks passed (normal, 404, backend stopped, 409 cancelled, 404 on the only saved order); `pytest -v` → 259 passed; `npm run lint` and `npm run build` pass (2026-11-25).
-  - Ordering and payment: [F1 entries and the pytest result at the time]
+  - Ordering and payment: F1-N, F1-R (payment failure part), F1-B, F1-A; `pytest -v` → 259 passed, 33 of them in `test_orders.py` and 8 in `test_customer_token.py`; 1 warning (StarletteDeprecationWarning) (rerun 2026-11-26).
 
 ## AI use
 - Tools used: [names]
