@@ -81,3 +81,4 @@
   - No deployment setup (HTTPS, production database, production CORS); local use only.
   - Each customer is assumed to use their own phone: the browser remembers the orders it placed (at most 10, for 24 hours), so on a shared device the next person would see earlier customers' orders.
   - The customer token is part of the order link (`/order/<token>`), so it appears in the browser history and address bar; anyone with the link can see that order (no login needed).
+  - No automated test yet for data surviving a restart or for two payments at exactly the same moment (protected by a UNIQUE constraint and a transaction).
