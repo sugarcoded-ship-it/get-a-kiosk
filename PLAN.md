@@ -72,7 +72,7 @@
   - **No time saved for Start:** the orders table has ready_at, collected_at and cancelled_at but no started_at; we kept it that way so step 12 needs no schema change.
   - **Queue in its own file:** `GET /staff/queue` is in `staff_queue.py` instead of `staff_orders.py`, because step 12 was being written in `staff_orders.py` at the same time; separate files avoid a merge conflict (the same reason the history is in `staff_history.py`).
   - **Queue shows orders from all days:** no date filter, oldest payment first, so a drink nobody picked up stays visible until staff press Collected, instead of silently disappearing from the queue at midnight while staying READY in the database.
-  - **Strict input checks in one place:** `validation.py` holds every order and payment rule and returns 400 with a reason; scoped to the orders router so staff, auth and history endpoints are unchanged; Pydantic's lax mode had accepted quantity "2", 1.0 and true.
+  - **Strict input checks in one place:** `validation.py` holds every order and payment rule and returns 400 with a reason; scoped to the orders router and (since step 18) the staff menu router, so staff login, queue, history and status endpoints are unchanged; Pydantic's lax mode had accepted quantity "2", 1.0 and true.
 
 ## Progress and revisions
 - 2026-11-16: steps 1–2 done.
