@@ -87,6 +87,9 @@ function Header({ username, onLogout }) {
             <a href="/staff/history" className={`${NAV_LINK} text-[#E9DFD4]`}>
               Order history
             </a>
+            <a href="/staff/menu" className={`${NAV_LINK} text-[#E9DFD4]`}>
+              Menu
+            </a>
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-3">
