@@ -2,12 +2,20 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
 import { removeOrder } from './orderStorage.js'
 import { FINISHED, useSavedOrders } from './savedOrders.js'
+import Mascot from '../shared/Mascot.jsx'
 import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).
 const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
 const POLL_MS = 5000
+// The mascot's pose and speech bubble for each status. A status not listed here has no mascot.
+const MASCOT = {
+  PAID: { pose: 'hello', bubble: "You're in the queue!" },
+  PREPARING: { pose: 'making', bubble: 'Making your drinks!' },
+  READY: { pose: 'ready', bubble: 'Ready! Come pick it up.' },
+  CANCELLED: { pose: 'sorry', bubble: "Sorry, we couldn't make your order." },
+}
 
 // The customer's own orders among the `orders_ahead`: the same rule the server counts with (same
 // queue day, smaller queue number, still PAID or PREPARING), applied to their other saved orders.
@@ -51,6 +59,29 @@ function Message({ children }) {
     <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-700">
       {children}
     </p>
+  )
+}
+
+// Decoration only: hidden from screen readers, because the page text already says the status.
+// Bubble beside the mascot, or above a larger centred mascot when `stacked`.
+function StatusMascot({ status, stacked = false }) {
+  const mascot = MASCOT[status]
+  if (!mascot) return null
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex items-center ${stacked ? 'mb-6 flex-col-reverse gap-5' : 'mt-4 justify-center gap-4'}`}
+    >
+      <Mascot pose={mascot.pose} animated size={stacked ? 140 : 120} />
+      <div className="relative min-w-0 rounded-[20px] border border-[#E7DED2] bg-white px-4 py-3 font-semibold">
+        {mascot.bubble}
+        <span
+          className={`absolute h-3 w-3 rotate-45 border-b border-[#E7DED2] bg-white ${
+            stacked ? '-bottom-[7px] left-1/2 -ml-1.5 border-r' : '-left-[7px] top-1/2 -mt-1.5 border-l'
+          }`}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -273,6 +304,8 @@ function QueueScreen({ order, others }) {
         })}
       </ol>
 
+      <StatusMascot status={order.status} />
+
       {ready ? (
         <p className="mt-4 rounded-[20px] bg-[#E6EFE8] p-4 font-semibold text-[#2F4A37]">
           Head to the Get A kiosk and tell staff your number and name.
@@ -387,6 +420,7 @@ export default function OrderStatus({ token }) {
       <Shell>
         <BackToMenu />
         <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <StatusMascot status={order.status} stacked />
           <h1 className="text-[26px] font-extrabold">Sorry, we can’t make this order</h1>
           <p className="mt-2 text-[#6E6257]">Please ask the shop, or start a new order.</p>
         </div>

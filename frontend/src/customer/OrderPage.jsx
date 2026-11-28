@@ -2,11 +2,18 @@ import { useEffect, useState } from 'react'
 import { ApiError, createOrder, fetchMenu } from './orderApi.js'
 import { addOrder } from './orderStorage.js'
 import { useSavedOrders } from './savedOrders.js'
+import MascotPeek from '../shared/MascotPeek.jsx'
 import { BackButton, Cup, Logo, PAGE, Stepper } from '../shared/ui.jsx'
 
 const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
 const SWEETNESS_OPTIONS = [0, 25, 50, 100]
 const MAX_QTY = 10
+// The menu fills the visible screen and only its drink list scrolls. On screens under 600 px high
+// (e.g. a phone on its side) there is no room for that, so the whole page scrolls as usual.
+const MENU_LAYOUT =
+  '[@media(min-height:600px)]:fixed [@media(min-height:600px)]:inset-0 [@media(min-height:600px)]:mx-auto [@media(min-height:600px)]:flex [@media(min-height:600px)]:w-full [@media(min-height:600px)]:max-w-md [@media(min-height:600px)]:flex-col [@media(min-height:600px)]:px-6 [@media(min-height:600px)]:pt-[max(1.5rem,env(safe-area-inset-top))]'
+const MENU_LIST_SCROLL =
+  '[@media(min-height:600px)]:min-h-0 [@media(min-height:600px)]:flex-1 [@media(min-height:600px)]:overflow-y-auto [@media(min-height:600px)]:overscroll-contain'
 
 // "Iced", "Iced M" ... (size is hidden when the drink has only one size)
 function variantLabel(v) {
@@ -35,8 +42,15 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
   }
 
   return (
-    <>
-      <Logo />
+    <div className={MENU_LAYOUT}>
+      <div className="flex items-end justify-between">
+        <Logo />
+        {/* The drawing has 5.36 px of empty space under its counter (at the default width of 140):
+            move it down by that much so the counter lines up with the bottom of the logo. */}
+        <div className="relative top-[5.36px] flex shrink-0">
+          <MascotPeek />
+        </div>
+      </div>
       <h1 className="mt-6 text-[40px] font-extrabold leading-[1.05] tracking-tight">
         Skip the line
         <br />
@@ -54,7 +68,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
         </a>
       )}
 
-      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="-mx-1 mt-5 flex shrink-0 gap-2 overflow-x-auto px-1 pb-1">
         {['All', ...categories].map((c) => (
           <button
             key={c}
@@ -69,7 +83,8 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
         ))}
       </div>
 
-      <ul className="mt-4 space-y-3 pb-28">
+      {/* key: each category's list starts at the top. px-1 / pt-1 leave room for focus outlines. */}
+      <ul key={category} className={`-mx-1 mt-3 space-y-3 px-1 pb-28 pt-1 ${MENU_LIST_SCROLL}`}>
         {shown.map((drink) => {
           const badge = badgeFor(drink)
           const temps = [...new Set(drink.variants.map((v) => v.temperature))]
@@ -135,7 +150,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
