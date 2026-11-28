@@ -5,7 +5,11 @@
 .ga-ribbon,
 .ga-blink,
 .ga-steam,
-.ga-wave {
+.ga-wave,
+.ga-jump,
+.ga-cheer,
+.ga-spin,
+.ga-twinkle {
   transform-box: view-box;
 }
 .ga-bob { animation: ga-bob 2.4s ease-in-out infinite; }
@@ -25,7 +29,32 @@
 @keyframes ga-steam { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 @keyframes ga-wave { 0%, 55%, 100% { transform: rotate(0deg); } 10% { transform: rotate(-22deg); } 20% { transform: rotate(10deg); } 30% { transform: rotate(-22deg); } 40% { transform: rotate(10deg); } }
 
+/* READY: jump 3 times, then stop. Arms wiggle with it. */
+.ga-jump { animation: ga-jump 0.8s ease-in-out 3; }
+.ga-cheer { transform-origin: 110px 140px; animation: ga-cheer 0.4s ease-in-out 6 alternate; }
+@keyframes ga-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-22px); } 60% { transform: translateY(-22px); } }
+@keyframes ga-cheer { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+
+/* Payment failed: swirly eyes spin, stars twinkle. */
+.ga-spin { animation: ga-spin 1.6s linear infinite; }
+.ga-twinkle { transform-origin: 0 0; animation: ga-twinkle 1.2s ease-in-out infinite; }
+@keyframes ga-spin { to { transform: rotate(360deg); } }
+@keyframes ga-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.5); opacity: 0.4; } }
+
+/* Confetti burst (Confetti.jsx): falls once, about 2.5 s. */
+.gc-wrap { position: relative; }
+.gc-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.gc-piece { position: absolute; top: -12px; width: 9px; height: 6px; border-radius: 2px; opacity: 0;
+  animation: gc-fall 2.4s cubic-bezier(.2,.6,.4,1) forwards; }
+@keyframes gc-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--gc-x), 260px) rotate(var(--gc-r)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gc-piece { display: none; }
+  .ga-jump, .ga-cheer, .ga-spin, .ga-twinkle { animation: none; }
   .ga-bob, .ga-shadow, .ga-leaf, .ga-ribbon, .ga-blink, .ga-steam, .ga-wave { animation: none; }
 }
 

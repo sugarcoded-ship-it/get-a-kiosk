@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
 import { removeOrder } from './orderStorage.js'
 import { FINISHED, useSavedOrders } from './savedOrders.js'
+import Confetti from '../shared/Confetti.jsx'
 import Mascot from '../shared/Mascot.jsx'
 import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
 
@@ -13,7 +14,7 @@ const POLL_MS = 5000
 const MASCOT = {
   PAID: { pose: 'hello', bubble: "You're in the queue!" },
   PREPARING: { pose: 'making', bubble: 'Making your drinks!' },
-  READY: { pose: 'ready', bubble: 'Ready! Come pick it up.' },
+  READY: { pose: 'cheer', bubble: 'Ready! Come pick it up.' },
   CANCELLED: { pose: 'sorry', bubble: "Sorry, we couldn't make your order." },
 }
 
@@ -67,12 +68,14 @@ function Message({ children }) {
 function StatusMascot({ status, stacked = false }) {
   const mascot = MASCOT[status]
   if (!mascot) return null
+  const drawing = <Mascot pose={mascot.pose} animated size={stacked ? 140 : 120} />
   return (
     <div
       aria-hidden="true"
       className={`flex items-center ${stacked ? 'mb-6 flex-col-reverse gap-5' : 'mt-4 justify-center gap-4'}`}
     >
-      <Mascot pose={mascot.pose} animated size={stacked ? 140 : 120} />
+      {/* key: the burst and jump play when the status becomes READY, not on every refresh. */}
+      {status === 'READY' ? <Confetti key={status}>{drawing}</Confetti> : drawing}
       <div className="relative min-w-0 rounded-[20px] border border-[#E7DED2] bg-white px-4 py-3 font-semibold">
         {mascot.bubble}
         <span
@@ -181,8 +184,8 @@ function FailedScreen({ order, token, onRetry }) {
     <Shell>
       <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#F4E4E1] text-5xl text-[#A33B2A]">
-          ✕
+        <div aria-hidden="true">
+          <Mascot pose="dizzy" animated size={140} />
         </div>
         <h1 className="mt-6 text-[28px] font-extrabold">Payment didn’t go through</h1>
         <p className="mt-3 text-[#6E6257]">
@@ -221,10 +224,10 @@ function CollectedScreen({ order }) {
     <Shell>
       <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#E3EDE5] text-5xl text-[#4A6B52]">
-          ✓
+        <div aria-hidden="true">
+          <Mascot pose="collected" size={140} />
         </div>
-        <h1 className="mt-6 text-[30px] font-extrabold">Enjoy, {order.customer_name}!</h1>
+        <h1 className="mt-6 max-w-full text-[30px] font-extrabold wrap-anywhere">Enjoy, {order.customer_name}!</h1>
         <p className="mt-2 text-[#6E6257]">
           Queue #{order.queue_number} · Order #{order.order_number} collected
         </p>
@@ -258,8 +261,8 @@ function QueueScreen({ order, others }) {
     <Shell>
       <BackToMenu />
       <div className="mt-4 flex items-center justify-between">
-        <span className="text-lg font-extrabold">Hi {order.customer_name}</span>
-        <span className="flex items-center gap-2 text-sm font-semibold text-[#4A6B52]">
+        <span className="min-w-0 text-lg font-extrabold wrap-anywhere">Hi {order.customer_name}</span>
+        <span className="ml-2 flex shrink-0 items-center gap-2 text-sm font-semibold text-[#4A6B52]">
           <span className="h-2 w-2 rounded-full bg-[#4A6B52]" /> Live updates
         </span>
       </div>
@@ -271,7 +274,7 @@ function QueueScreen({ order, others }) {
           {ready ? 'Ready for pickup' : 'Your queue number'}
         </p>
         <p className="text-[72px] font-extrabold leading-none">#{order.queue_number}</p>
-        <p className="mt-2 text-xl font-bold">
+        <p className="mt-2 text-xl font-bold wrap-anywhere">
           {ready ? `${order.customer_name}, your drinks are ready!` : order.status === 'PREPARING' ? 'Making your drinks' : 'Paid — in the queue'}
         </p>
         <div className="mt-4 flex justify-between border-t border-dashed border-white/40 pt-3 text-sm text-white/90">

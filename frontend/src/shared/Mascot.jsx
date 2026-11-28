@@ -2,7 +2,10 @@ import { useId } from "react";
 import "./mascot.css";
 
 // Get A mascot, drawn from the kiosk sign.
-// pose: "hello" | "making" | "ready" | "soldout" | "sorry"
+// pose: "welcome" | "hello" | "making" | "ready" | "cheer" | "collected" | "dizzy" | "soldout" | "sorry"
+//   "welcome" waves an arm: made for the menu page header.
+//   "cheer": both arms up; when animated it jumps 3 times, then stops (READY).
+//   "collected": sips a drink (COLLECTED). "dizzy": swirly eyes (payment failed).
 // animated: bob, blink, leaf sway, ribbon flutter, rising steam.
 //   Turns itself off when the phone asks for reduced motion.
 export default function Mascot({ pose = "hello", animated = false, size = 120, label }) {
@@ -11,17 +14,25 @@ export default function Mascot({ pose = "hello", animated = false, size = 120, l
   const a = (name) => (animated ? name : undefined);
 
   const eyes = {
+    welcome: "open",
     hello: "open",
     making: animated ? "open" : "wink",
     ready: "happy",
+    cheer: "happy",
+    collected: "happy",
+    dizzy: "swirl",
     soldout: "sad",
     sorry: "sorry",
   }[pose];
-  const mouth = { hello: "smile", making: "smile", ready: "open", soldout: "wavy", sorry: "frown" }[pose];
+  const mouth = { welcome: "open", hello: "smile", making: "smile", ready: "open", cheer: "open", collected: "smile", dizzy: "o", soldout: "wavy", sorry: "frown" }[pose];
   const names = {
+    welcome: "waves hello",
     hello: "says hello",
     making: "is making your drink",
     ready: "says your drink is ready",
+    cheer: "cheers: your drink is ready",
+    collected: "enjoys a drink",
+    dizzy: "is dizzy: payment did not go through",
     soldout: "is sad: sold out",
     sorry: "is sorry",
   };
@@ -52,12 +63,36 @@ export default function Mascot({ pose = "hello", animated = false, size = 120, l
 
       <ellipse className={a("ga-shadow")} cx="110" cy="218" rx="58" ry="7" fill="#2B1D14" opacity="0.12" />
 
-      <g className={a("ga-bob")}>
+      <g className={a(pose === "cheer" ? "ga-jump" : "ga-bob")}>
         {/* ribbon */}
         <g className={a("ga-ribbon")}>
           <path d="M184 88 l26 -12 l-5 13 l9 9 l-27 1 z" fill="#B3262E" stroke={D} strokeWidth="3" strokeLinejoin="round" />
           <path d="M184 94 l20 14 l-12 3 l-1 12 l-14 -22 z" fill="#8E1C23" stroke={D} strokeWidth="3" strokeLinejoin="round" />
         </g>
+
+        {/* waving arm (welcome) */}
+        {pose === "welcome" && (
+          <g className={a("ga-wave")}>
+            <path d="M48 142 Q22 130 18 98" fill="none" stroke={D} strokeWidth="22" strokeLinecap="round" />
+            <path d="M48 142 Q22 130 18 98" fill="none" stroke="#8FD43E" strokeWidth="14" strokeLinecap="round" />
+            <circle cx="18" cy="94" r="13" fill="#A6E04F" stroke={D} strokeWidth="4" />
+            <path d="M10 88 q8 -6 16 0" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
+          </g>
+        )}
+
+        {/* both arms up (cheer) */}
+        {pose === "cheer" && (
+          <g className={a("ga-cheer")}>
+            {["M50 136 Q26 110 22 78", "M170 136 Q196 110 200 78"].map((d) => (
+              <g key={d}>
+                <path d={d} fill="none" stroke={D} strokeWidth="22" strokeLinecap="round" />
+                <path d={d} fill="none" stroke="#8FD43E" strokeWidth="14" strokeLinecap="round" />
+              </g>
+            ))}
+            <circle cx="22" cy="74" r="13" fill="#A6E04F" stroke={D} strokeWidth="4" />
+            <circle cx="200" cy="74" r="13" fill="#A6E04F" stroke={D} strokeWidth="4" />
+          </g>
+        )}
 
         {/* face */}
         <circle cx="110" cy="130" r="78" fill={`url(#f${id})`} stroke={D} strokeWidth="5" />
@@ -111,6 +146,20 @@ export default function Mascot({ pose = "hello", animated = false, size = 120, l
           <path d="M77 128 q9 8 18 0 M125 128 q9 8 18 0 M76 114 l18 4 M144 114 l-18 4" fill="none" stroke={D} strokeWidth="5" strokeLinecap="round" />
         )}
 
+        {eyes === "swirl" &&
+          [86, 134].map((x) => (
+            <path
+              key={x}
+              className={a("ga-spin")}
+              style={{ transformOrigin: `${x}px 130px` }}
+              d={`M${x} 130 a3 3 0 1 1 3 3 a6 6 0 1 1 -6 -6 a9 9 0 1 1 9 9`}
+              fill="none"
+              stroke={D}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          ))}
+
         {/* cheeks */}
         <ellipse cx="66" cy="152" rx="12" ry="7.5" fill="#F2788A" />
         <ellipse cx="154" cy="152" rx="12" ry="7.5" fill="#F2788A" />
@@ -129,6 +178,8 @@ export default function Mascot({ pose = "hello", animated = false, size = 120, l
         {mouth === "wavy" && (
           <path d="M92 164 q6 -6 12 0 q6 6 12 0 q6 -6 12 0" fill="none" stroke={D} strokeWidth="4.5" strokeLinecap="round" />
         )}
+
+        {mouth === "o" && <ellipse cx="110" cy="164" rx="7" ry="8" fill="#7A1F1F" stroke={D} strokeWidth="3.5" />}
 
         {/* extras */}
         {pose === "making" && (
@@ -156,6 +207,27 @@ export default function Mascot({ pose = "hello", animated = false, size = 120, l
               strokeWidth="2.5"
               strokeLinejoin="round"
             />
+          ))}
+        {pose === "collected" && (
+          <g transform="translate(148 148)">
+            <path d="M4 2h38l-4 46a4 4 0 0 1 -4 4H12a4 4 0 0 1 -4 -4z" fill="#FFFFFF" stroke={D} strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M7 18h32l-2.6 28a3 3 0 0 1 -3 2.6H12.6a3 3 0 0 1 -3 -2.6z" fill="#E08A3C" />
+            <rect x="0" y="-2" width="46" height="8" rx="4" fill="#2B1D14" />
+            <path d="M28 -2 l8 -18" stroke={D} strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+        )}
+        {pose === "dizzy" &&
+          [
+            [40, 60, 1],
+            [186, 56, 0.8],
+          ].map(([x, y, s]) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+              <path
+                className={a("ga-twinkle")}
+                d="M0 -9 C1 -3 3 -1 9 0 C3 1 1 3 0 9 C-1 3 -3 1 -9 0 C-3 -1 -1 -3 0 -9 Z"
+                fill="#FFC93C"
+              />
+            </g>
           ))}
         {pose === "soldout" && (
           <path d="M168 104 q10 14 0 20 q-10 -6 0 -20 z" fill="#8FD0F2" stroke={D} strokeWidth="2.5" strokeLinejoin="round" />
