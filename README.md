@@ -30,7 +30,7 @@
   - Payment is simulated ("Simulate payment success" / "Simulate payment failure"); no real payment gateway.
   - Staff accounts are seeded; there is no sign-up.
   - Toppings are not included; some drinks are assumed iced-only until confirmed with the shop (see `_note` in `menu.json`).
-  - No menu editing or availability switch in the app: menu changes mean editing `menu.json` and re-running `seed.py`; `available` can only be changed in the database.
+  - No menu editing in the app: menu changes mean editing `menu.json` and re-running `seed.py`. The only change staff can make is to mark a whole drink sold out or back on (`/staff/menu`); a sold-out drink stays on the menu as "Sold out" and can't be ordered or paid for.
   - No staff roles: one shared shop account.
   - No refunds, receipts or printing ("Can't make" only marks the order CANCELLED).
   - No BLENDED drinks are listed yet (the schema allows them).

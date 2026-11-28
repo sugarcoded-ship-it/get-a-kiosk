@@ -22,7 +22,7 @@
 
 #### F1-R — Feature 1: rejected action
 - Behaviour being checked: failed payments and invalid orders never reach the shop.
-- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; invalid order or payment input is rejected with exactly 400 and {"detail": "<reason>"}: customer_name 1–20 characters after trimming (empty or only spaces refused), at least 1 item, quantity a strict integer 1–10 ("2", 1.0, true and null refused), sweetness_percent 0 / 25 / 50 / 100 (default 100 when missing; 30, "50" and 50.0 refused), variant_id a strict integer ("7" and true refused) that exists and is available (otherwise "Unknown or unavailable menu variant"), payment result exactly "success" or "failure"; after any rejection the orders and order_items tables are unchanged (same row count as before) and a rejected payment leaves the order unchanged.
+- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; invalid order or payment input is rejected with exactly 400 and {"detail": "<reason>"}: customer_name 1–20 characters after trimming (empty or only spaces refused), at least 1 item, quantity a strict integer 1–10 ("2", 1.0, true and null refused), sweetness_percent 0 / 25 / 50 / 100 (default 100 when missing; 30, "50" and 50.0 refused), variant_id a strict integer ("7" and true refused) that exists (otherwise "Unknown or unavailable menu variant"; a known variant of a sold-out drink → 409, see SO-R), payment result exactly "success" or "failure"; after any rejection the orders and order_items tables are unchanged (same row count as before) and a rejected payment leaves the order unchanged.
 - Test reference and command, or manual steps: `backend/tests/customer/test_validation.py` (a valid, a rejected and a boundary case for every rule; exact 400, the reason text and row counts checked after each rejection; `/staff/login` still returns 422, so other routers are unchanged), run with `pytest -v` in backend/. Payment failure: `test_orders.py::test_payment_failure_gets_no_queue_number` (PAYMENT_FAILED, no queue_number, queue_date or paid_at stored), `test_orders.py::test_failed_payment_can_be_retried`, `test_staff_queue.py::test_only_paid_preparing_ready_in_the_queue` (a PAYMENT_FAILED order is not in the queue), `test_staff_queue.py::test_unpaid_order_joins_queue_only_after_payment` (a failed order is not in the queue until it is paid). Manual: place an order at http://localhost:5173, press "Simulate payment failure", then check /staff and /staff/history.
 - Actual result: passed (2026-11-23, 259 passed in total, 72 of them in `test_validation.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client). Check that the tests can fail: quantity "2" temporarily let through again → 2 tests failed (`test_quantity_rejected[2]`, `test_bad_quantity_in_second_item_names_that_item`); restored → passed. Manual check in the browser (2026-11-23): after "Simulate payment failure", order #28 showed "Payment didn't go through" ("Order #28 was not sent to the shop and no money was taken") with "Try again" and "Start a new order"; orders #28 and #29 were not in the staff queue, and the history for 23/11/2026 listed both as PAYMENT FAILED with no queue number and no paid time.
 - Correction and rerun, if needed: none needed. Rule changed 2026-11-23: 422/400 mix → 400 everywhere on the orders router; expected outcome updated after the change.
@@ -290,6 +290,21 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
 
 ## Checkpoint update
 [Pending. Complete this section using the checkpoint instructions when released.]
+
+### Checkpoint feedback (27 Nov) → sold-out switch
+- Feedback: at the 27 Nov checkpoint the lecturer asked what happens to the customer's money when staff cancel an order.
+- Problem: when an ingredient runs out, staff can only press "Can't make" after the customer has already paid; the order becomes CANCELLED, but the app has no refunds, so it was unclear what happens to the money. Nothing stopped the next customer from ordering and paying for the same drink.
+- Decision: two parts. Prevent (this entry, PLAN.md step 18, Natthakul): staff mark a drink sold out, and the server, not only the page, refuses to create or pay for an order containing it. Handle (cancel reason and refund status, Waranyu): a separate entry.
+- What will be checked (SO-N, SO-R, SO-B, SO-A, SO-M; expected outcomes written before the tests):
+  - a logged-in staff member switches a drink off and on again; the customer menu shows it as "Sold out" and it can't be added;
+  - creating an order with a sold-out drink → 409 naming the drink; no order or order item is stored;
+  - an unknown variant still gives 400 (unchanged); a known variant of a sold-out drink gives 409 naming the drink;
+  - paying an unpaid order whose drink became sold out → 409; the order stays unpaid, with no queue number and no paid_at;
+  - switching the drink back on → ordering and paying work again;
+  - orders already paid that contain the drink are not changed;
+  - switching without a staff login → 401; an unknown drink → 404; a value other than true / false is rejected; nothing changes after any rejection.
+- Status: in progress.
+- Result:
 
 ## Final status
 - What works: [completed behaviour and links to supporting checks]
