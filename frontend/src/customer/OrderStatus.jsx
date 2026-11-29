@@ -2,12 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
 import { removeOrder } from './orderStorage.js'
 import { FINISHED, useSavedOrders } from './savedOrders.js'
+import Confetti from '../shared/Confetti.jsx'
+import Mascot from '../shared/Mascot.jsx'
 import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
 
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).
 const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
 const POLL_MS = 5000
+// The mascot's pose and speech bubble for each status. A status not listed here has no mascot.
+const MASCOT = {
+  PAID: { pose: 'hello', bubble: "You're in the queue!" },
+  PREPARING: { pose: 'making', bubble: 'Making your drinks!' },
+  READY: { pose: 'cheer', bubble: 'Ready! Come pick it up.' },
+  CANCELLED: { pose: 'sorry', bubble: "Sorry, we couldn't make your order." },
+}
 
 // The customer's own orders among the `orders_ahead`: the same rule the server counts with (same
 // queue day, smaller queue number, still PAID or PREPARING), applied to their other saved orders.
@@ -51,6 +60,31 @@ function Message({ children }) {
     <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-700">
       {children}
     </p>
+  )
+}
+
+// Decoration only: hidden from screen readers, because the page text already says the status.
+// Bubble beside the mascot, or above a larger centred mascot when `stacked`.
+function StatusMascot({ status, stacked = false }) {
+  const mascot = MASCOT[status]
+  if (!mascot) return null
+  const drawing = <Mascot pose={mascot.pose} animated size={stacked ? 140 : 120} />
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex items-center ${stacked ? 'mb-6 flex-col-reverse gap-5' : 'mt-4 justify-center gap-4'}`}
+    >
+      {/* key: the burst and jump play when the status becomes READY, not on every refresh. */}
+      {status === 'READY' ? <Confetti key={status}>{drawing}</Confetti> : drawing}
+      <div className="relative min-w-0 rounded-[20px] border border-[#E7DED2] bg-white px-4 py-3 font-semibold">
+        {mascot.bubble}
+        <span
+          className={`absolute h-3 w-3 rotate-45 border-b border-[#E7DED2] bg-white ${
+            stacked ? '-bottom-[7px] left-1/2 -ml-1.5 border-r' : '-left-[7px] top-1/2 -mt-1.5 border-l'
+          }`}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -150,8 +184,8 @@ function FailedScreen({ order, token, onRetry }) {
     <Shell>
       <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#F4E4E1] text-5xl text-[#A33B2A]">
-          ✕
+        <div aria-hidden="true">
+          <Mascot pose="dizzy" animated size={140} />
         </div>
         <h1 className="mt-6 text-[28px] font-extrabold">Payment didn’t go through</h1>
         <p className="mt-3 text-[#6E6257]">
@@ -190,10 +224,10 @@ function CollectedScreen({ order }) {
     <Shell>
       <BackToMenu />
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#E3EDE5] text-5xl text-[#4A6B52]">
-          ✓
+        <div aria-hidden="true">
+          <Mascot pose="collected" size={140} />
         </div>
-        <h1 className="mt-6 text-[30px] font-extrabold">Enjoy, {order.customer_name}!</h1>
+        <h1 className="mt-6 max-w-full text-[30px] font-extrabold wrap-anywhere">Enjoy, {order.customer_name}!</h1>
         <p className="mt-2 text-[#6E6257]">
           Queue #{order.queue_number} · Order #{order.order_number} collected
         </p>
@@ -227,8 +261,8 @@ function QueueScreen({ order, others }) {
     <Shell>
       <BackToMenu />
       <div className="mt-4 flex items-center justify-between">
-        <span className="text-lg font-extrabold">Hi {order.customer_name}</span>
-        <span className="flex items-center gap-2 text-sm font-semibold text-[#4A6B52]">
+        <span className="min-w-0 text-lg font-extrabold wrap-anywhere">Hi {order.customer_name}</span>
+        <span className="ml-2 flex shrink-0 items-center gap-2 text-sm font-semibold text-[#4A6B52]">
           <span className="h-2 w-2 rounded-full bg-[#4A6B52]" /> Live updates
         </span>
       </div>
@@ -240,7 +274,7 @@ function QueueScreen({ order, others }) {
           {ready ? 'Ready for pickup' : 'Your queue number'}
         </p>
         <p className="text-[72px] font-extrabold leading-none">#{order.queue_number}</p>
-        <p className="mt-2 text-xl font-bold">
+        <p className="mt-2 text-xl font-bold wrap-anywhere">
           {ready ? `${order.customer_name}, your drinks are ready!` : order.status === 'PREPARING' ? 'Making your drinks' : 'Paid — in the queue'}
         </p>
         <div className="mt-4 flex justify-between border-t border-dashed border-white/40 pt-3 text-sm text-white/90">
@@ -272,6 +306,8 @@ function QueueScreen({ order, others }) {
           )
         })}
       </ol>
+
+      <StatusMascot status={order.status} />
 
       {ready ? (
         <p className="mt-4 rounded-[20px] bg-[#E6EFE8] p-4 font-semibold text-[#2F4A37]">
@@ -387,6 +423,7 @@ export default function OrderStatus({ token }) {
       <Shell>
         <BackToMenu />
         <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <StatusMascot status={order.status} stacked />
           <h1 className="text-[26px] font-extrabold">Sorry, we can’t make this order</h1>
           <p className="mt-2 text-[#6E6257]">Please ask the shop, or start a new order.</p>
         </div>

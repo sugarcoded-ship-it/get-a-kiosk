@@ -1,0 +1,112 @@
+/* Animation for the Get A mascot (Mascot.jsx, animated prop). */
+.ga-bob,
+.ga-shadow,
+.ga-leaf,
+.ga-ribbon,
+.ga-blink,
+.ga-steam,
+.ga-wave,
+.ga-jump,
+.ga-cheer,
+.ga-spin,
+.ga-twinkle {
+  transform-box: view-box;
+}
+.ga-bob { animation: ga-bob 2.4s ease-in-out infinite; }
+.ga-shadow { transform-origin: 110px 218px; animation: ga-shadow 2.4s ease-in-out infinite; }
+.ga-leaf { transform-origin: 152px 74px; animation: ga-leaf 2.4s ease-in-out infinite; }
+.ga-ribbon { transform-origin: 184px 92px; animation: ga-ribbon 1.2s ease-in-out infinite; }
+.ga-blink { transform-origin: 110px 130px; animation: ga-blink 4s infinite; }
+.ga-steam { animation: ga-steam 2s ease-out infinite; }
+.ga-steam2 { animation-delay: 1s; }
+.ga-wave { transform-origin: 48px 142px; animation: ga-wave 2.4s ease-in-out infinite; }
+
+@keyframes ga-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes ga-shadow { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.8); } }
+@keyframes ga-leaf { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@keyframes ga-ribbon { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+@keyframes ga-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } 97% { transform: scaleY(1); } }
+@keyframes ga-steam { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+@keyframes ga-wave { 0%, 55%, 100% { transform: rotate(0deg); } 10% { transform: rotate(-22deg); } 20% { transform: rotate(10deg); } 30% { transform: rotate(-22deg); } 40% { transform: rotate(10deg); } }
+
+/* READY: jump 3 times, then stop. Arms wiggle with it. */
+.ga-jump { animation: ga-jump 0.8s ease-in-out 3; }
+.ga-cheer { transform-origin: 110px 140px; animation: ga-cheer 0.4s ease-in-out 6 alternate; }
+@keyframes ga-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-22px); } 60% { transform: translateY(-22px); } }
+@keyframes ga-cheer { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+
+/* Payment failed: swirly eyes spin, stars twinkle. */
+.ga-spin { animation: ga-spin 1.6s linear infinite; }
+.ga-twinkle { transform-origin: 0 0; animation: ga-twinkle 1.2s ease-in-out infinite; }
+@keyframes ga-spin { to { transform: rotate(360deg); } }
+@keyframes ga-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.5); opacity: 0.4; } }
+
+/* Confetti burst (Confetti.jsx): falls once, about 2.5 s. */
+.gc-wrap { position: relative; }
+.gc-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.gc-piece { position: absolute; top: -12px; width: 9px; height: 6px; border-radius: 2px; opacity: 0;
+  animation: gc-fall 2.4s cubic-bezier(.2,.6,.4,1) forwards; }
+@keyframes gc-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--gc-x), 260px) rotate(var(--gc-r)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-piece { display: none; }
+  .ga-jump, .ga-cheer, .ga-spin, .ga-twinkle { animation: none; }
+  .ga-bob, .ga-shadow, .ga-leaf, .ga-ribbon, .ga-blink, .ga-steam, .ga-wave { animation: none; }
+}
+
+/* Peek-a-boo mascot (MascotPeek.jsx): hides behind the GET A counter, peeks, pops up, waves, says hello. 6 s loop. */
+.gp-wrap { position: relative; display: inline-block; flex-shrink: 0; }
+.gp-svg { position: absolute; right: 0; bottom: 0; }
+.gp-rise, .gp-arm, .gp-look { transform-box: view-box; }
+.gp-rise { animation: gp-rise 6s ease-in-out infinite; }
+.gp-arm { transform-origin: 48px 142px; animation: gp-arm 6s ease-in-out infinite; }
+.gp-look { animation: gp-look 6s ease-in-out infinite; }
+.gp-bubble {
+  position: absolute; left: 0; top: 4%;
+  padding: 6px 10px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #2B1D14;
+  font-weight: 800; font-size: 14px; line-height: 1.2; color: #241A12; white-space: nowrap;
+  transform-origin: 100% 100%; animation: gp-bubble 6s ease-in-out infinite;
+}
+.gp-bubble::after {
+  content: ""; position: absolute; right: -6px; bottom: 6px; width: 9px; height: 9px;
+  background: #FFFFFF; border-right: 1.5px solid #2B1D14; border-bottom: 1.5px solid #2B1D14;
+  transform: rotate(-45deg);
+}
+@keyframes gp-rise {
+  0%, 8% { transform: translateY(165px); }
+  18%, 32% { transform: translateY(44px); }
+  40% { transform: translateY(-10px); }
+  44% { transform: translateY(4px); }
+  48%, 82% { transform: translateY(0); }
+  86% { transform: translateY(-6px); }
+  92%, 100% { transform: translateY(165px); }
+}
+@keyframes gp-look {
+  0%, 19% { transform: translateX(0); }
+  23%, 25% { transform: translateX(-9px); }
+  29%, 31% { transform: translateX(9px); }
+  35%, 100% { transform: translateX(0); }
+}
+@keyframes gp-arm {
+  0%, 44% { transform: rotate(70deg); }
+  50% { transform: rotate(-12deg); }
+  56% { transform: rotate(14deg); }
+  62% { transform: rotate(-14deg); }
+  68% { transform: rotate(14deg); }
+  74% { transform: rotate(-10deg); }
+  80%, 100% { transform: rotate(70deg); }
+}
+@keyframes gp-bubble {
+  0%, 45% { opacity: 0; transform: scale(0.4); }
+  50% { opacity: 1; transform: scale(1.08); }
+  53%, 80% { opacity: 1; transform: scale(1); }
+  84%, 100% { opacity: 0; transform: scale(0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-rise, .gp-arm, .gp-look, .gp-bubble { animation: none; }
+  .gp-arm { transform: rotate(-12deg); }
+}

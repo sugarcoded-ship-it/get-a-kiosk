@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react'
 import { ApiError, createOrder, fetchMenu } from './orderApi.js'
 import { addOrder } from './orderStorage.js'
 import { useSavedOrders } from './savedOrders.js'
-import { BackButton, Cup, Logo, PAGE, Stepper } from '../shared/ui.jsx'
+import DrinkCup from '../shared/DrinkCup.jsx'
+import MascotPeek from '../shared/MascotPeek.jsx'
+import { BackButton, Logo, PAGE, Stepper } from '../shared/ui.jsx'
 
 const TEMPERATURE_LABELS = { HOT: 'Hot', ICED: 'Iced', BLENDED: 'Blended' }
 const SWEETNESS_OPTIONS = [0, 25, 50, 100]
 const MAX_QTY = 10
+// The menu fills the visible screen and only its drink list scrolls. On screens under 600 px high
+// (e.g. a phone on its side) there is no room for that, so the whole page scrolls as usual.
+const MENU_LAYOUT =
+  '[@media(min-height:600px)]:fixed [@media(min-height:600px)]:inset-0 [@media(min-height:600px)]:mx-auto [@media(min-height:600px)]:flex [@media(min-height:600px)]:w-full [@media(min-height:600px)]:max-w-md [@media(min-height:600px)]:flex-col [@media(min-height:600px)]:px-6 [@media(min-height:600px)]:pt-[max(1.5rem,env(safe-area-inset-top))]'
+const MENU_LIST_SCROLL =
+  '[@media(min-height:600px)]:min-h-0 [@media(min-height:600px)]:flex-1 [@media(min-height:600px)]:overflow-y-auto [@media(min-height:600px)]:overscroll-contain'
 
 // "Iced", "Iced M" ... (size is hidden when the drink has only one size)
 function variantLabel(v) {
@@ -35,8 +43,15 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
   }
 
   return (
-    <>
-      <Logo />
+    <div className={MENU_LAYOUT}>
+      <div className="flex items-end justify-between">
+        <Logo />
+        {/* The drawing has 5.36 px of empty space under its counter (at the default width of 140):
+            move it down by that much so the counter lines up with the bottom of the logo. */}
+        <div className="relative top-[5.36px] flex shrink-0">
+          <MascotPeek />
+        </div>
+      </div>
       <h1 className="mt-6 text-[40px] font-extrabold leading-[1.05] tracking-tight">
         Skip the line
         <br />
@@ -54,7 +69,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
         </a>
       )}
 
-      <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="-mx-1 mt-5 flex shrink-0 gap-2 overflow-x-auto px-1 pb-1">
         {['All', ...categories].map((c) => (
           <button
             key={c}
@@ -69,7 +84,8 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
         ))}
       </div>
 
-      <ul className="mt-4 space-y-3 pb-28">
+      {/* key: each category's list starts at the top. px-1 / pt-1 leave room for focus outlines. */}
+      <ul key={category} className={`-mx-1 mt-3 space-y-3 px-1 pb-28 pt-1 ${MENU_LIST_SCROLL}`}>
         {shown.map((drink) => {
           const badge = badgeFor(drink)
           const soldOut = !drink.available
@@ -88,9 +104,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
                   badge ? 'border-2 border-[#2B1D14]' : 'border border-[#E7DED2]'
                 }`}
               >
-                <div className="flex h-[70px] w-[70px] shrink-0 items-center justify-center rounded-full bg-[#F0EDE4]">
-                  <Cup category={drink.category} />
-                </div>
+                <DrinkCup id={drink.id} name={drink.name} size={70} />
                 <div className="min-w-0 flex-1">
                   <div className="text-lg font-bold">{drink.name}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-sm text-[#6E6257]">
@@ -144,7 +158,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -164,7 +178,7 @@ function DetailScreen({ drink, onBack, onAdd }) {
       </div>
 
       <div className="mt-4 flex justify-center rounded-[24px] bg-[#E9E4D8] py-6">
-        <Cup category={drink.category} size={120} />
+        <DrinkCup id={drink.id} name={drink.name} size={120} />
       </div>
 
       <h1 className="mt-5 text-[34px] font-extrabold">{drink.name}</h1>
@@ -272,9 +286,7 @@ function OrderScreen({ cart, onBack, onQuantity, onPlaced }) {
         <ul className="mt-5 divide-y divide-[#E7DED2] rounded-[20px] border border-[#E7DED2] bg-white px-3">
           {cart.map((l) => (
             <li key={lineKey(l)} className="flex items-center gap-3 py-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F0EDE4]">
-                <Cup category={l.drink.category} size={34} />
-              </div>
+              <DrinkCup id={l.drink.id} name={l.drink.name} size={48} />
               <div className="min-w-0 flex-1">
                 <div className="font-bold">{l.drink.name}</div>
                 <div className="text-sm text-[#6E6257]">
