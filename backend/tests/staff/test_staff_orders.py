@@ -244,7 +244,8 @@ def test_second_tab_pressing_start_is_rejected(client, staff):
     assert _snapshot() == after_first
     assert _row(order_id)["status"] == "PREPARING"
 
-
+# source .venv/bin/activate
+# pytest -v "tests/staff/test_staff_orders.py::test_two_tabs_press_start_at_the_same_moment"
 def test_two_tabs_press_start_at_the_same_moment(client, staff):
     """F2-B: two tabs press Start at the same moment (two threads released together):
     exactly one succeeds."""

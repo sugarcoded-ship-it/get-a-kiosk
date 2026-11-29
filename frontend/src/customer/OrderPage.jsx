@@ -88,14 +88,19 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
       <ul key={category} className={`-mx-1 mt-3 space-y-3 px-1 pb-28 pt-1 ${MENU_LIST_SCROLL}`}>
         {shown.map((drink) => {
           const badge = badgeFor(drink)
-          const temps = [...new Set(drink.variants.map((v) => v.temperature))]
-          const from = Math.min(...drink.variants.map((v) => v.price_baht))
+          const soldOut = !drink.available
+          // Sold-out options (step 18) don't count for the "from" price or the temperature tags.
+          const options = soldOut ? drink.variants : drink.variants.filter((v) => v.available)
+          const temps = [...new Set(options.map((v) => v.temperature))]
+          const from = Math.min(...options.map((v) => v.price_baht))
           return (
             <li key={drink.id}>
               <button
                 type="button"
                 onClick={() => onPick(drink)}
-                className={`flex w-full items-center gap-3 rounded-[20px] bg-white p-3 text-left ${
+                disabled={soldOut}
+                aria-label={soldOut ? `${drink.name}, sold out` : undefined}
+                className={`flex w-full items-center gap-3 rounded-[20px] bg-white p-3 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                   badge ? 'border-2 border-[#2B1D14]' : 'border border-[#E7DED2]'
                 }`}
               >
@@ -111,7 +116,11 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
                     <span className="ml-1">from {from} ฿</span>
                   </div>
                 </div>
-                {badge ? (
+                {soldOut ? (
+                  <span className="shrink-0 rounded-full bg-[#E7DED2] px-3 py-2 text-sm font-bold text-[#4A4038]">
+                    Sold out
+                  </span>
+                ) : badge ? (
                   <span className="shrink-0 rounded-full bg-[#2B1D14] px-3 py-2 text-sm font-bold text-white">
                     {badge}
                   </span>
@@ -155,7 +164,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
 
 // ---------- Screen 2: choose type / sweetness / quantity ----------
 function DetailScreen({ drink, onBack, onAdd }) {
-  const [variantId, setVariantId] = useState(drink.variants[0].id)
+  const [variantId, setVariantId] = useState((drink.variants.find((v) => v.available) ?? drink.variants[0]).id)
   const [sweetness, setSweetness] = useState(100)
   const [quantity, setQuantity] = useState(1)
   const variant = drink.variants.find((v) => v.id === variantId)
@@ -185,13 +194,14 @@ function DetailScreen({ drink, onBack, onAdd }) {
             type="button"
             onClick={() => setVariantId(v.id)}
             aria-pressed={v.id === variantId}
-            className={`rounded-[18px] border p-3 text-center ${
+            disabled={!v.available}
+            className={`rounded-[18px] border p-3 text-center disabled:cursor-not-allowed disabled:opacity-50 ${
               v.id === variantId ? 'border-[#2B1D14] bg-[#2B1D14] text-white' : 'border-[#E7DED2] bg-white'
             }`}
           >
             <div className="font-bold">{variantLabel(v)}</div>
             <div className={`text-sm ${v.id === variantId ? 'text-white/80' : 'text-[#6E6257]'}`}>
-              {v.price_baht} ฿
+              {v.available ? `${v.price_baht} ฿` : 'Sold out'}
             </div>
           </button>
         ))}

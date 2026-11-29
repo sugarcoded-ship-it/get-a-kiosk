@@ -6,6 +6,7 @@ from app.staff.auth import router as staff_router
 from app.core.db import connect
 from app.customer.orders import router as orders_router
 from app.staff.history import router as staff_history_router
+from app.staff.menu import router as staff_menu_router
 from app.staff.status import router as staff_orders_router
 from app.staff.queue import router as staff_queue_router
 
@@ -15,6 +16,7 @@ app.include_router(orders_router)
 app.include_router(staff_history_router)
 app.include_router(staff_orders_router)
 app.include_router(staff_queue_router)
+app.include_router(staff_menu_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,19 +33,19 @@ def health():
 
 @app.get("/menu")
 def menu():
-    """Drinks ordered by category then name, each with its available variants.
+    """Drinks ordered by category then name, each with all its variants.
 
-    Drinks with no available variant are left out.
+    Sold-out variants are listed too, with available false (step 18), so the customer page can
+    show them as "Sold out". A drink is available when at least one of its variants is.
     """
     conn = connect()
     try:
         rows = conn.execute(
             """
             SELECT i.id AS item_id, i.name, i.name_th, i.category,
-                   v.id AS variant_id, v.temperature, v.size, v.price_baht
+                   v.id AS variant_id, v.temperature, v.size, v.price_baht, v.available
             FROM menu_items i
             JOIN menu_variants v ON v.menu_item_id = i.id
-            WHERE v.available = 1
             ORDER BY i.category, i.name, i.id, v.id
             """
         ).fetchall()
@@ -59,15 +61,19 @@ def menu():
                 "name": row["name"],
                 "name_th": row["name_th"],
                 "category": row["category"],
+                "available": False,
                 "variants": [],
             },
         )
+        available = bool(row["available"])
+        drink["available"] = drink["available"] or available
         drink["variants"].append(
             {
                 "id": row["variant_id"],
                 "temperature": row["temperature"],
                 "size": row["size"],
                 "price_baht": row["price_baht"],
+                "available": available,
             }
         )
     return list(drinks.values())
