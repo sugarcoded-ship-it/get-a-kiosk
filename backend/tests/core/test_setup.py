@@ -258,8 +258,8 @@ def test_get_menu_variant_prices(temp_db):
     assert _variant_set(menu["milk-tea"]) == {("ICED", "M", 25), ("ICED", "L", 30)}
     assert _variant_set(menu["lemon-soda"]) == {("ICED", "L", 30)}
     latte = menu["latte"]
-    assert set(latte) == {"id", "name", "name_th", "category", "variants"}
-    assert set(latte["variants"][0]) == {"id", "temperature", "size", "price_baht"}
+    assert set(latte) == {"id", "name", "name_th", "category", "available", "variants"}
+    assert set(latte["variants"][0]) == {"id", "temperature", "size", "price_baht", "available"}
 
 
 def test_get_menu_ordered_by_category_then_name(temp_db):

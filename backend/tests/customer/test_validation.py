@@ -203,6 +203,7 @@ def test_unknown_variant_rejected(client):
 
 
 def test_unavailable_variant_rejected(client):
+    """A known variant that is switched off is sold out: 409 (step 18, SO-R), not 400."""
     latte = _variant_id()
     conn = connect()
     try:
@@ -210,7 +211,11 @@ def test_unavailable_variant_rejected(client):
         conn.commit()
     finally:
         conn.close()
-    _rejected(client, UNAVAILABLE_VARIANT, json=_order(variant_id=latte))
+    before = _counts()
+    res = client.post("/orders", json=_order(variant_id=latte))
+    assert res.status_code == 409
+    assert res.json() == {"detail": "items[0]: Latte is sold out"}
+    assert _counts() == before
 
 
 def test_one_unknown_variant_among_good_stores_nothing(client):

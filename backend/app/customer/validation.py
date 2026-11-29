@@ -18,8 +18,12 @@ New order (POST /orders):
 Payment (POST /orders/{token}/pay):
 - result: exactly "success" or "failure".
 
-Only routes on a router created with route_class=ValidationRoute use this status and shape;
-staff, auth and history endpoints keep FastAPI's default behaviour.
+Sold-out switch (PATCH /staff/menu/{drink_id}, PLAN step 18):
+- available: exactly true or false (1, 0, "true", "false" and null are refused).
+
+Only routes on a router created with route_class=ValidationRoute use this status and shape: the
+customer order router and the staff menu router. Staff login, queue, history and status
+endpoints keep FastAPI's default behaviour.
 """
 from typing import Annotated, Any
 
@@ -48,6 +52,7 @@ REQUIRED_REASON = "is required"
 OBJECT_REASON = "must be a JSON object"
 BODY_REASON = "request body must be a JSON object"
 UNAVAILABLE_VARIANT = "Unknown or unavailable menu variant"
+AVAILABLE_REASON = "must be true or false"
 
 _RULE = "order_rule"  # error type of our own rule failures
 
@@ -115,6 +120,17 @@ class PaymentIn(BaseModel):
     result: Annotated[str, BeforeValidator(_check_result)]
 
 
+def _check_available(value: Any) -> bool:
+    # type() rather than isinstance(): only JSON true / false, never 1 or "true".
+    if type(value) is not bool:
+        _fail(AVAILABLE_REASON)
+    return value
+
+
+class AvailabilityIn(BaseModel):
+    available: Annotated[bool, BeforeValidator(_check_available)]
+
+
 def _where(loc: tuple) -> str:
     """('body', 'items', 0, 'quantity') -> 'items[0].quantity'."""
     text = ""
@@ -146,8 +162,9 @@ def reason_for(errors: list[dict]) -> str:
 
 
 class ValidationRoute(APIRoute):
-    """Route class for the customer order router: invalid request input -> VALIDATION_STATUS
-    with {"detail": reason}, instead of FastAPI's default 422 with a list of errors."""
+    """Route class for the customer order and staff menu routers: invalid request input ->
+    VALIDATION_STATUS with {"detail": reason}, instead of FastAPI's default 422 with a list of
+    errors."""
 
     def get_route_handler(self):
         handler = super().get_route_handler()

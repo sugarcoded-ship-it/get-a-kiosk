@@ -11,6 +11,18 @@ from app.staff import auth
 from app.core.db import connect
 from app.main import app
 
+# Find the Latte Iced id
+#
+# sqlite3 geta.db "SELECT id, price_baht FROM menu_variants WHERE menu_item_id='americano' AND temperature='ICED';"
+#
+# Example output: 12|40. Note the first number; that's the id.
+# Send the order with a fake price. Replace 12 with your id:
+#
+# curl -s -X POST http://localhost:8000/orders -H "Content-Type: application/json" -d '{"customer_name":"Hacker","total_baht":1,"items":[{"variant_id":12,"quantity":1,"price_baht":1,"unit_price_baht":1}]}'
+#
+# Check the answer. It should end with:
+# "total_baht":40}
+# You sent 1 baht and the server saved 40.
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
