@@ -254,6 +254,45 @@ Setup for every automated check: a fresh test database with the menu and the tes
 - Actual result: Pending
 - Correction and rerun, if needed: Pending
 
+### Cancel reason and refund status
+
+Setup for every automated check: a fresh test database with the menu and the test account admin / admin; orders are placed through `POST /orders` and `/orders/{token}/pay` at times set by a fake `utc_now()`. Natt's order is Latte · Iced × 1 + Milk Tea · Iced · L × 2 = 100 ฿, paid at 2026-11-30T03:00:00Z (10:00 Bangkok) as #1. PREPARING and READY are reached with the real Start and Done. Automated tests: `backend/tests/staff/test_refund.py`, run with `pytest -v` in backend/.
+
+#### RF-N — Refund status: normal case
+- Behaviour being checked: "Can't make" records why the order was cancelled and that money is owed, and staff can record the refund.
+- Expected outcome, written before AI-generated test code: with admin logged in, `POST /staff/orders/{id}/cancel` with {"reason": "SOLD_OUT"} on Natt's PAID order at 03:05Z → 200 with status CANCELLED, cancelled_at 03:05Z, cancel_reason "SOLD_OUT", refund_status "PENDING", refunded_at null; the same works with "SHOP_CLOSING" and "OTHER", and from PREPARING. Total (100 ฿), queue number and paid_at are unchanged. `GET /orders/{token}` → status CANCELLED, cancel_reason "SOLD_OUT", refund_status "PENDING"; the customer's screen shows "Sorry, we can't make this order", "Reason: a drink is sold out" ("the shop is closing" / "other reason") and "Refund pending · 100 ฿". `POST /staff/orders/{id}/refund` at 03:20Z → 200 with refund_status "REFUNDED", refunded_at 03:20Z, status still CANCELLED; the customer's screen then shows "Refunded · 100 ฿"; the order history lists the order with cancel_reason, refund_status and refunded_at.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### RF-R — Refund status: rejected action
+- Behaviour being checked: "Can't make" without a valid reason, and "Mark refunded" on an order that is not waiting for a refund, are refused with nothing changed.
+- Expected outcome, written before AI-generated test code: `POST /staff/orders/{id}/cancel` on a PAID order with no body, {} → 400 {"detail": "reason: is required"}; with "sold_out", "REFUNDED", "", null or 1 → 400 {"detail": "reason: must be SOLD_OUT, SHOP_CLOSING or OTHER"}; a body that is not a JSON object → 400 {"detail": "request body must be a JSON object"}; after each, the order row is unchanged (status PAID, cancelled_at, cancel_reason and refunded_at null, refund_status "NONE"). "Can't make" with a valid reason on a READY order → 409, unchanged (existing rule). `POST /staff/orders/{id}/refund` on an order that is PENDING_PAYMENT, PAYMENT_FAILED, PAID, PREPARING, READY or COLLECTED → 409 {"detail": "Can't refund an order whose refund status is NONE"}; on an already REFUNDED order → 409 "… is REFUNDED", refunded_at keeps its first value; an order id that doesn't exist (99999) → 404 {"detail": "Order not found"} for both endpoints (cancel with a valid reason). Orders row count and every other order unchanged after each rejection.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### RF-B — Refund status: boundary / interaction
+- Behaviour being checked: two staff tabs at once, how a refund interacts with the other status buttons, and a database created before this step.
+- Expected outcome, written before AI-generated test code: two threads press "Mark refunded" on the same PENDING order at the same moment → exactly one 200 and one 409, one refunded_at stored; two threads press "Can't make" on the same PAID order at the same moment with different reasons → one 200 and one 409, and the stored cancel_reason is the winner's. A CANCELLED order with refund PENDING or REFUNDED never appears in the queue, and Start, Done, Collected and Can't make on it → 409, unchanged. The database rejects cancel_reason "BROKEN" and refund_status "BOGUS" (integrity error). Existing database: a `geta.db` made with the old schema (orders without the three columns) holding one PAID and one CANCELLED order → after the app starts (and again after `python seed.py`) the columns exist, both orders are kept with every old value unchanged, the PAID order has cancel_reason null and refund_status "NONE", and the old CANCELLED order has cancel_reason null and refund_status "PENDING" (it was paid, and nothing recorded a refund); the customer sees "Refund pending" with no reason line; seeding again keeps cancel_reason, refund_status and refunded_at of every order.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### RF-A — Refund status: access
+- Behaviour being checked: only a logged-in shop account can cancel with a reason or mark a refund; a customer sees only their own order's reason and refund status.
+- Expected outcome, written before AI-generated test code: `POST /staff/orders/{id}/cancel` (valid reason) and `POST /staff/orders/{id}/refund` with no token, a made-up token, a customer's order token, an expired session (exactly 8 h) or a logged-out token → 401, and the order row is unchanged. `GET /orders/{token}` with no login → 200 with cancel_reason and refund_status of that order only; another customer's token returns their own order (refund_status "NONE"), never Natt's; no staff response contains `customer_token`.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### RF-M — Refund status: manual check in the browser
+- Behaviour being checked: staff and the customer can use and see the reason and refund status on a laptop and a phone.
+- Expected outcome, written before AI-generated test code: on the phone, Natt pays the 100 ฿ order; on the laptop at /staff, "Can't make" asks for a reason ("A drink is sold out", "The shop is closing", "Other reason") with a way to back out; backing out changes nothing; choosing "A drink is sold out" removes the card from the queue; within 5 s the phone shows "Sorry, we can't make this order", "Reason: a drink is sold out" and "Refund pending · 100 ฿"; /staff/history shows the order CANCELLED with "Sold out · Refund pending" and a "Mark refunded" button (only on orders whose refund is pending); pressing it shows "Refunded" with the Bangkok time and the button disappears; reopening the order link on the phone shows "Refunded · 100 ฿"; pressing "Mark refunded" in two tabs → the second shows "already changed"; at phone width nothing scrolls sideways.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
 ## Member contributions
 ### [Student name — each member writes their own entry]
 - My technical contribution: [what I implemented, tested, debugged or integrated]
@@ -333,7 +372,7 @@ Setup for every automated check: a fresh test database with the menu and the tes
 ### Checkpoint feedback (27 Nov) → sold-out switch
 - Feedback: at the 27 Nov checkpoint the lecturer asked what happens to the customer's money when staff cancel an order.
 - Problem: when an ingredient runs out, staff can only press "Can't make" after the customer has already paid; the order becomes CANCELLED, but the app has no refunds, so it was unclear what happens to the money. Nothing stopped the next customer from ordering and paying for the same drink.
-- Decision: two parts. Prevent (this entry, PLAN.md step 18, Natthakul): staff mark a drink sold out, and the server, not only the page, refuses to create or pay for an order containing it. Handle (cancel reason and refund status, Waranyu): a separate entry.
+- Decision: two parts. Prevent (this entry, PLAN.md step 18, Natthakul): staff mark a drink sold out, and the server, not only the page, refuses to create or pay for an order containing it. Handle (PLAN.md step 22, Waranyu): every cancelled paid order records why and whether the refund is pending or done; see "Cancel reason and refund status" (RF-N, RF-R, RF-B, RF-A, RF-M).
 - What will be checked (SO-N, SO-R, SO-B, SO-A, SO-M; expected outcomes written before the tests):
   - a logged-in staff member switches a drink off and on again; the customer menu shows it as "Sold out" and it can't be added;
   - creating an order with a sold-out drink → 409 naming the drink; no order or order item is stored;
