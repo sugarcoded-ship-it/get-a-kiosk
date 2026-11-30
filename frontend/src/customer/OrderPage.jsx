@@ -28,7 +28,8 @@ function lineKey(line) {
 
 // ---------- Screen 1: menu ----------
 function MenuScreen({ menu, cart, onPick, onViewOrder }) {
-  const { orders: active, loaded } = useSavedOrders() // this browser's unfinished orders
+  // This browser's unfinished orders, and its cancelled orders with a refund pending (step 22).
+  const { orders: active, refunds, loaded } = useSavedOrders()
   const categories = [...new Set(menu.map((d) => d.category))]
   const [category, setCategory] = useState('All')
   const shown = category === 'All' ? menu : menu.filter((d) => d.category === category)
@@ -58,6 +59,27 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
         before class.
       </h1>
       <p className="mt-2 text-[#6E6257]">Order now, pick up at the kiosk.</p>
+
+      {/* Step 22: one notice per cancelled order whose refund is pending; it opens that order,
+          which shows the reason. It disappears once staff press Mark refunded (30 s refresh). */}
+      {loaded && refunds.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {refunds.map(({ token, order }) => (
+            <li key={token}>
+              <a
+                href={`/order/${token}`}
+                className="block rounded-[18px] bg-[#FBEBDC] p-3 text-[#9A4F17]"
+              >
+                <span className="block font-bold">
+                  Refund pending · Order #{order.queue_number ?? order.order_number} ·{' '}
+                  {order.total_baht} ฿
+                </span>
+                <span className="block text-sm">We couldn’t make this order. Tap to see why.</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Always opens the list, even for one order, so the label always matches what opens. */}
       {loaded && active.length > 0 && (

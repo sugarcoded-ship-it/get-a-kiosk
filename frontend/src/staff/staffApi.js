@@ -88,9 +88,21 @@ export async function fetchQueue() {
 }
 
 // Moves one order a step: action is 'start', 'done', 'collect' or 'cancel' (Can't make).
+// body is sent as JSON when given: Can't make needs { reason } (step 22).
 // A change that isn't allowed any more (e.g. another tab was faster) throws an Error with status 409.
-export async function changeStatus(orderId, action) {
-  return staffFetch(`/staff/orders/${orderId}/${action}`, { method: 'POST' })
+export async function changeStatus(orderId, action, body) {
+  const options = { method: 'POST' }
+  if (body !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' }
+    options.body = JSON.stringify(body)
+  }
+  return staffFetch(`/staff/orders/${orderId}/${action}`, options)
+}
+
+// Mark refunded (step 22): a cancelled order's refund PENDING -> REFUNDED.
+// Already refunded (e.g. in another tab) throws an Error with status 409.
+export async function markRefunded(orderId) {
+  return staffFetch(`/staff/orders/${orderId}/refund`, { method: 'POST' })
 }
 
 // Logout always "succeeds" for the UI: the token is cleared even if the request fails.

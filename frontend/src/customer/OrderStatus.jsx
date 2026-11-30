@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, fetchOrder, OrderNotFoundError, payOrder } from './orderApi.js'
 import { removeOrder } from './orderStorage.js'
-import { FINISHED, useSavedOrders } from './savedOrders.js'
+import { isFinished, useSavedOrders } from './savedOrders.js'
 import Confetti from '../shared/Confetti.jsx'
 import Mascot from '../shared/Mascot.jsx'
 import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
@@ -17,6 +17,16 @@ const MASCOT = {
   READY: { pose: 'cheer', bubble: 'Ready! Come pick it up.' },
   CANCELLED: { pose: 'sorry', bubble: "Sorry, we couldn't make your order." },
 }
+
+// Why the shop couldn't make the order (step 22). Orders cancelled before step 22 have no reason.
+const CANCEL_REASON_TEXT = {
+  SOLD_OUT: 'a drink is sold out',
+  SHOP_CLOSING: 'the shop is closing',
+  OTHER: 'other reason',
+}
+
+// The refund of a cancelled order (step 22). Payment is simulated, so this is a recorded status.
+const REFUND_TEXT = { PENDING: 'Refund pending', REFUNDED: 'Refunded' }
 
 // The customer's own orders among the `orders_ahead`: the same rule the server counts with (same
 // queue day, smaller queue number, still PAID or PREPARING), applied to their other saved orders.
@@ -359,10 +369,11 @@ export default function OrderStatus({ token }) {
   }, [status, load])
 
   // Forget this order once it can't be followed any more: the server doesn't know it (e.g. the
-  // database was re-seeded) or it is finished (COLLECTED / CANCELLED). Otherwise the menu would keep
-  // counting a dead or finished order in "View active orders". Only this order is removed; the
-  // customer's other saved orders stay.
-  const finished = FINISHED.includes(status)
+  // database was re-seeded) or it is finished (COLLECTED, or CANCELLED with no refund pending: step
+  // 22 keeps a pending refund so the menu can show it). Otherwise the menu would keep counting a
+  // dead or finished order in "View active orders". Only this order is removed; the customer's other
+  // saved orders stay.
+  const finished = isFinished(order)
   useEffect(() => {
     if (state === 'notfound' || finished) removeOrder(token)
   }, [state, finished, token])
@@ -425,6 +436,14 @@ export default function OrderStatus({ token }) {
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <StatusMascot status={order.status} stacked />
           <h1 className="text-[26px] font-extrabold">Sorry, we can’t make this order</h1>
+          {CANCEL_REASON_TEXT[order.cancel_reason] && (
+            <p className="mt-2 font-semibold">Reason: {CANCEL_REASON_TEXT[order.cancel_reason]}</p>
+          )}
+          {REFUND_TEXT[order.refund_status] && (
+            <p className="mt-3 rounded-full bg-[#FBEBDC] px-4 py-1.5 text-sm font-bold text-[#9A4F17]">
+              {REFUND_TEXT[order.refund_status]} · {order.total_baht} ฿
+            </p>
+          )}
           <p className="mt-2 text-[#6E6257]">Please ask the shop, or start a new order.</p>
         </div>
         <button
