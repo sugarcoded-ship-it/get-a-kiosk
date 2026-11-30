@@ -32,7 +32,7 @@
   - Toppings are not included; some drinks are assumed iced-only until confirmed with the shop (see `_note` in `menu.json`).
   - No menu editing in the app: menu changes mean editing `menu.json` and re-running `seed.py`. The only change staff can make is to mark a whole drink sold out or back on (`/staff/menu`); a sold-out drink stays on the menu as "Sold out" and can't be ordered or paid for.
   - No staff roles: one shared shop account.
-  - No refunds, receipts or printing ("Can't make" only marks the order CANCELLED).
+  - No real refunds, receipts or printing. Payment is simulated, so a refund is a recorded status: "Can't make" asks for a reason (sold out, shop closing, other) and the order's refund stays pending until staff press "Mark refunded" in the order history. In production this button would call the payment provider's refund API.
   - No BLENDED drinks are listed yet (the schema allows them).
 
 ## Setup, run and test
@@ -73,11 +73,12 @@
 - Known limitations:
   - The login attempt limit is kept in memory, so restarting the server resets it.
   - `seed.py` always creates the admin / admin test account; it must not be used outside local testing.
-  - The schema has no migration step: an old `backend/geta.db` may need to be deleted and re-seeded.
+  - The schema has no general migration step: the app (at startup) and `seed.py` only add the step 22 order columns (cancel reason, refund status, refunded time) to an older `backend/geta.db`, keeping every order; orders cancelled before that show "Refund pending" with no reason. Other schema changes may still need the database deleted and re-seeded.
   - CORS only allows `http://localhost:5173`.
   - The staff session token is kept in the browser's localStorage, so the shop device should not be shared with customers.
   - `seed.py` never deletes drinks that are removed from `menu.json` (old orders may reference them).
   - `backend/requirements.txt` pins `uvloop`, which does not install on Windows (see AGENTS.md).
   - No deployment setup (HTTPS, production database, production CORS); local use only.
   - Each customer is assumed to use their own phone: the browser remembers the orders it placed (at most 10, for 24 hours), so on a shared device the next person would see earlier customers' orders.
+  - While a cancelled order's refund is pending, the menu shows a "Refund pending" notice that opens the order. Once staff press Mark refunded, the notice disappears (within 30 s) and the order leaves the browser's list, so the customer sees "Refunded" only by reopening the order link (`/order/<token>`). The cancelled screen does not refresh by itself.
   - The customer token is part of the order link (`/order/<token>`), so it appears in the browser history and address bar; anyone with the link can see that order (no login needed).
