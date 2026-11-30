@@ -9,7 +9,7 @@
 - Expected outcome, written before AI-generated test code: after `python seed.py` there are 6 tables (menu_items, menu_variants, staff_users, staff_sessions, orders, order_items), 45 menu items with 80 variants and 1 staff account `admin` whose password is stored hashed; running seed again keeps 45, 80 and 1 and does not reset a variant's `available` flag; an integrity error is raised for a variant with temperature other than HOT/ICED/BLENDED, size other than ONE/M/L, or a duplicate drink + temperature + size; an order with status 'BOGUS', an empty, whitespace-only or 21-character customer_name, a queue number without a queue date, or the same queue number twice on one date; an order item with sweetness 30, quantity 0 or 11, or an unknown variant. A 20-character name, quantity 10 with sweetness 25, and the same queue number on different dates are accepted. `GET /menu` returns 45 drinks ordered by category then name with exact prices (e.g. Latte Hot 35 ฿ / Iced 40 ฿, Milk Tea Iced M 25 ฿ / L 30 ฿).
 - Test reference and command, or manual steps: `backend/tests/core/test_setup.py`, run with `pytest -v` in backend/: `test_seed_creates_all_tables`, `test_seed_loads_menu_items_and_variants`, `test_seeding_twice_does_not_duplicate_menu`, `test_seeding_does_not_overwrite_availability`, `test_seed_loads_hashed_admin_staff_password`, `test_invalid_variant_rejected` (WARM-ONE, HOT-XL, HOT-ONE), `test_invalid_order_rejected` (status-bogus, name-empty, name-whitespace, name-21-chars, queue-number-without-date), `test_customer_name_of_20_chars_allowed`, `test_same_queue_number_on_same_date_rejected`, `test_same_queue_number_on_different_dates_allowed`, `test_invalid_order_item_rejected` (sweetness-30, quantity-0, quantity-11), `test_valid_order_item_allowed`, `test_order_item_with_unknown_variant_rejected`, `test_get_menu_variant_prices`, `test_get_menu_ordered_by_category_then_name`
 - Actual result: passed (2026-11-19, 34 passed in total, 23 of them S1; 1 warning: StarletteDeprecationWarning about httpx in the test client).
-- Correction and rerun, if needed: the menu was changed to the real shop menu with variants (e1ad39c), so this expected outcome was rewritten on 2026-11-19. Before, it said 5 tables, 5 menu items, 1 "shop" account, and an order item with an unknown menu item. [who decided and why]. Not tested yet, so not claimed here: price ≥ 0, available is 0 or 1, unique customer_token, totals ≥ 0, queue_number > 0, and `GET /menu` hiding unavailable variants.
+- Correction and rerun, if needed: the menu was changed to the real shop menu with variants (e1ad39c), so this expected outcome was rewritten on 2026-11-19. Before, it said 5 tables, 5 menu items, 1 "shop" account, and an order item with an unknown menu item. [who decided and why]. Not tested yet, so not claimed here: price ≥ 0, available is 0 or 1, unique customer_token, totals ≥ 0, queue_number > 0. Since step 18, `GET /menu` no longer hides unavailable variants: it returns them with `available: false` (see SO-N).
 
 ### Feature 1 - Ordering and simulated payment
 
@@ -22,7 +22,7 @@
 
 #### F1-R — Feature 1: rejected action
 - Behaviour being checked: failed payments and invalid orders never reach the shop.
-- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; invalid order or payment input is rejected with exactly 400 and {"detail": "<reason>"}: customer_name 1–20 characters after trimming (empty or only spaces refused), at least 1 item, quantity a strict integer 1–10 ("2", 1.0, true and null refused), sweetness_percent 0 / 25 / 50 / 100 (default 100 when missing; 30, "50" and 50.0 refused), variant_id a strict integer ("7" and true refused) that exists and is available (otherwise "Unknown or unavailable menu variant"), payment result exactly "success" or "failure"; after any rejection the orders and order_items tables are unchanged (same row count as before) and a rejected payment leaves the order unchanged.
+- Expected outcome, written before AI-generated test code: after "Simulate payment failure" the order becomes PAYMENT_FAILED, has no queue number, does not appear in the shop queue, and the customer sees "Payment didn't go through"; invalid order or payment input is rejected with exactly 400 and {"detail": "<reason>"}: customer_name 1–20 characters after trimming (empty or only spaces refused), at least 1 item, quantity a strict integer 1–10 ("2", 1.0, true and null refused), sweetness_percent 0 / 25 / 50 / 100 (default 100 when missing; 30, "50" and 50.0 refused), variant_id a strict integer ("7" and true refused) that exists (otherwise "Unknown or unavailable menu variant"; a known variant of a sold-out drink → 409, see SO-R), payment result exactly "success" or "failure"; after any rejection the orders and order_items tables are unchanged (same row count as before) and a rejected payment leaves the order unchanged.
 - Test reference and command, or manual steps: `backend/tests/customer/test_validation.py` (a valid, a rejected and a boundary case for every rule; exact 400, the reason text and row counts checked after each rejection; `/staff/login` still returns 422, so other routers are unchanged), run with `pytest -v` in backend/. Payment failure: `test_orders.py::test_payment_failure_gets_no_queue_number` (PAYMENT_FAILED, no queue_number, queue_date or paid_at stored), `test_orders.py::test_failed_payment_can_be_retried`, `test_staff_queue.py::test_only_paid_preparing_ready_in_the_queue` (a PAYMENT_FAILED order is not in the queue), `test_staff_queue.py::test_unpaid_order_joins_queue_only_after_payment` (a failed order is not in the queue until it is paid). Manual: place an order at http://localhost:5173, press "Simulate payment failure", then check /staff and /staff/history.
 - Actual result: passed (2026-11-23, 259 passed in total, 72 of them in `test_validation.py`; 1 warning: StarletteDeprecationWarning about httpx in the test client). Check that the tests can fail: quantity "2" temporarily let through again → 2 tests failed (`test_quantity_rejected[2]`, `test_bad_quantity_in_second_item_names_that_item`); restored → passed. Manual check in the browser (2026-11-23): after "Simulate payment failure", order #28 showed "Payment didn't go through" ("Order #28 was not sent to the shop and no money was taken") with "Try again" and "Start a new order"; orders #28 and #29 were not in the staff queue, and the history for 23/11/2026 listed both as PAYMENT FAILED with no queue number and no paid time.
 - Correction and rerun, if needed: none needed. Rule changed 2026-11-23: 422/400 mix → 400 everywhere on the orders router; expected outcome updated after the change.
@@ -217,6 +217,45 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
 - Actual result: Pending — manual check not done yet.
 - Correction and rerun, if needed: Pending
 
+### Sold-out switch
+
+Setup for every automated check: a fresh test database with the menu and the test account admin / admin; orders are placed through `POST /orders` and `/orders/{token}/pay` at times set by a fake `utc_now()`. Latte has two variants (Hot 35 ฿, Iced 40 ฿); Natt's order is Latte · Iced × 1 + Milk Tea · Iced · L × 2 = 100 ฿. Automated tests: `backend/tests/staff/test_sold_out.py`, run with `pytest -v` in backend/.
+
+#### SO-N — Sold-out switch: normal case
+- Behaviour being checked: staff switch a whole drink off and on again, and customers see it.
+- Expected outcome, written before AI-generated test code: with admin logged in, `PATCH /staff/menu/latte` with {"available": false} → 200 {"id": "latte", "name": "Latte", "available": false, "paid_orders_affected": 0}; both Latte variants are stored with available = 0 and no other drink's variants change; `GET /staff/menu` and `GET /menu` still list all 45 drinks, Latte with available false and both its variants available false, prices unchanged; `PATCH` with {"available": true} → both variants back to 1, and Natt's order is then created (201, 100 ฿) and paid (PAID with a queue number).
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### SO-R — Sold-out switch: rejected action
+- Behaviour being checked: the server refuses to take an order or a payment for a sold-out drink, before anything is stored or paid.
+- Expected outcome, written before AI-generated test code: with Latte sold out, `POST /orders` with Natt's order → 409 {"detail": "items[0]: Latte is sold out"}; with Latte as the second item → "items[1]: Latte is sold out"; orders and order_items row counts unchanged. An order created while Latte was available (PENDING_PAYMENT, and separately PAYMENT_FAILED), then Latte switched off: `POST /orders/{token}/pay` with "success" or "failure" → 409 with the same kind of detail; the order row is unchanged (same status, queue_number, queue_date and paid_at all null) and no other order changes. An unknown variant (99999) still → 400 "Unknown or unavailable menu variant" (unchanged); an unknown drink, `PATCH /staff/menu/ghost-drink` with a valid body → 404 {"detail": "Drink not found"}, no variant changes.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### SO-B — Sold-out switch: boundary / interaction
+- Behaviour being checked: repeated or invalid switch requests, and orders that were already paid.
+- Expected outcome, written before AI-generated test code: switching Latte off twice → 200 both times with the same stored state; an invalid body → 400 with {"detail": "<where>: <reason>"}: missing "available" → "available: is required"; 1, 0, "true", "false" or null → "available: must be true or false"; a body that is not a JSON object → "request body must be a JSON object"; variants unchanged after each. Orders already PAID, PREPARING or READY that contain Latte are not changed by switching it off (same status, queue number and total), stay in the queue and can still be moved with Start / Done / Collected; paying an already PAID order again still returns 200 with nothing changed (no 409). `paid_orders_affected`: with 2 PAID or PREPARING orders today containing Latte, plus 1 READY order with Latte, 1 PAID order with Latte from yesterday (Bangkok date) and 1 PAID order without Latte → 2. A drink with only one variant set to 0 directly in the database is listed in `GET /menu` with available true and that variant available false; ordering that variant → 409 "items[0]: Latte is sold out".
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### SO-A — Sold-out switch: access
+- Behaviour being checked: only a logged-in shop account can see or change availability; customers need no login to see it.
+- Expected outcome, written before AI-generated test code: `GET /staff/menu` and `PATCH /staff/menu/latte` with no token, a made-up token, a customer's order token, an expired session (exactly 8 h) or a logged-out token → 401, and no variant changes; `GET /menu` with no login → 200 with the `available` fields.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
+#### SO-M — Sold-out switch: manual check in the browser
+- Behaviour being checked: staff and customers can use the switch and see its effect in the real pages.
+- Expected outcome, written before AI-generated test code: /staff/menu while logged out → login page; admin / admin → the Menu page with every drink grouped by category, each with a switch, and the search box narrows the list by name; switching Latte off shows "Sold out"; the Queue and Order history pages have a "Menu" link and the Menu page links back; after a reload the customer menu shows Latte greyed with "Sold out" and tapping it does nothing; a Latte already in the cart → "Place order" shows "items[0]: Latte is sold out"; an unpaid Latte order's payment screen shows the same message and the order stays "Not paid yet"; with a paid Latte order today, switching Latte off warns "1 paid order today contains Latte"; switching it back on → ordering and paying work again; at phone width nothing scrolls sideways.
+- Test reference and command, or manual steps: Pending
+- Actual result: Pending
+- Correction and rerun, if needed: Pending
+
 ## Member contributions
 ### [Student name — each member writes their own entry]
 - My technical contribution: [what I implemented, tested, debugged or integrated]
@@ -292,6 +331,21 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
 
 ## Checkpoint update
 [Pending. Complete this section using the checkpoint instructions when released.]
+
+### Checkpoint feedback (27 Nov) → sold-out switch
+- Feedback: at the 27 Nov checkpoint the lecturer asked what happens to the customer's money when staff cancel an order.
+- Problem: when an ingredient runs out, staff can only press "Can't make" after the customer has already paid; the order becomes CANCELLED, but the app has no refunds, so it was unclear what happens to the money. Nothing stopped the next customer from ordering and paying for the same drink.
+- Decision: two parts. Prevent (this entry, PLAN.md step 18, Natthakul): staff mark a drink sold out, and the server, not only the page, refuses to create or pay for an order containing it. Handle (cancel reason and refund status, Waranyu): a separate entry.
+- What will be checked (SO-N, SO-R, SO-B, SO-A, SO-M; expected outcomes written before the tests):
+  - a logged-in staff member switches a drink off and on again; the customer menu shows it as "Sold out" and it can't be added;
+  - creating an order with a sold-out drink → 409 naming the drink; no order or order item is stored;
+  - an unknown variant still gives 400 (unchanged); a known variant of a sold-out drink gives 409 naming the drink;
+  - paying an unpaid order whose drink became sold out → 409; the order stays unpaid, with no queue number and no paid_at;
+  - switching the drink back on → ordering and paying work again;
+  - orders already paid that contain the drink are not changed;
+  - switching without a staff login → 401; an unknown drink → 404; a value other than true / false is rejected; nothing changes after any rejection.
+- Status: in progress.
+- Result:
 
 ## Final status
 - What works: [completed behaviour and links to supporting checks]

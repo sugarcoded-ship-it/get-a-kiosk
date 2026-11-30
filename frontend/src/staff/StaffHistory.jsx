@@ -188,6 +188,9 @@ function Header({ username, onLogout }) {
             <a href="/staff/history" aria-current="page" className={`${NAV_LINK} bg-white text-[#2B1D14]`}>
               Order history
             </a>
+            <a href="/staff/menu" className={`${NAV_LINK} text-[#E9DFD4]`}>
+              Menu
+            </a>
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-3">

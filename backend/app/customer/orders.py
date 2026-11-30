@@ -10,6 +10,7 @@ from datetime import timedelta, timezone
 from fastapi import APIRouter, HTTPException
 
 from app.staff import auth
+from app.core.availability import SOLD_OUT_STATUS, sold_out_detail
 from app.core.db import connect
 from app.customer.validation import (
     UNAVAILABLE_VARIANT, VALIDATION_STATUS, OrderIn, PaymentIn, ValidationRoute,
@@ -30,12 +31,16 @@ def create_order(order: OrderIn):
         priced = []
         for item in order.items:
             row = conn.execute(
-                "SELECT price_baht FROM menu_variants WHERE id = ? AND available = 1",
+                "SELECT price_baht FROM menu_variants WHERE id = ?",
                 (item.variant_id,),
             ).fetchone()
             if row is None:
                 raise HTTPException(status_code=VALIDATION_STATUS, detail=UNAVAILABLE_VARIANT)
             priced.append((item, row["price_baht"]))
+        # Known but sold out (step 18): a conflict with the shop's state -> 409, nothing stored.
+        sold_out = sold_out_detail(conn, [item.variant_id for item in order.items])
+        if sold_out:
+            raise HTTPException(status_code=SOLD_OUT_STATUS, detail=sold_out)
 
         total = sum(price * item.quantity for item, price in priced)
         token = secrets.token_urlsafe(16)
@@ -145,6 +150,16 @@ def pay_order(token: str, payment: PaymentIn):
                 raise HTTPException(status_code=409, detail="Order was cancelled")
 
             if row["status"] in ("PENDING_PAYMENT", "PAYMENT_FAILED"):
+                # A drink went sold out after the order was made (step 18): refuse before any
+                # payment is recorded, success or failure. The rollback leaves the order as it was.
+                variant_ids = [r["variant_id"] for r in conn.execute(
+                    "SELECT oi.variant_id FROM order_items oi JOIN orders o ON o.id = oi.order_id "
+                    "WHERE o.customer_token = ? ORDER BY oi.id",
+                    (token,),
+                ).fetchall()]
+                sold_out = sold_out_detail(conn, variant_ids)
+                if sold_out:
+                    raise HTTPException(status_code=SOLD_OUT_STATUS, detail=sold_out)
                 if payment.result == "failure":
                     conn.execute(
                         "UPDATE orders SET status = 'PAYMENT_FAILED' WHERE customer_token = ?",

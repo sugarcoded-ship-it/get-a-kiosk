@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import StaffHistory from './StaffHistory.jsx'
 import StaffHome from './StaffHome.jsx'
 import StaffLogin from './StaffLogin.jsx'
+import StaffMenu from './StaffMenu.jsx'
 import { fetchMe, getToken, logout, UnauthorizedError } from './staffApi.js'
 
 // Everything under /staff. Shows the login page or the staff home depending on whether
@@ -71,6 +72,9 @@ export default function StaffApp() {
   if (view === 'home') {
     if (/^\/staff\/history\/?$/.test(window.location.pathname)) {
       return <StaffHistory username={username} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />
+    }
+    if (/^\/staff\/menu\/?$/.test(window.location.pathname)) {
+      return <StaffMenu username={username} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />
     }
     return <StaffHome username={username} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />
   }
