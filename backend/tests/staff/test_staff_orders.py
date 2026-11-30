@@ -115,7 +115,9 @@ def _order_in(client, staff, status):
 
 
 def _press(client, headers, order_id, action):
-    return client.post(f"/staff/orders/{order_id}/{action}", headers=headers)
+    # Can't make needs a reason since step 22 (RF-N); the reason doesn't matter for these checks.
+    body = {"reason": "OTHER"} if action == "cancel" else None
+    return client.post(f"/staff/orders/{order_id}/{action}", headers=headers, json=body)
 
 
 def _row(order_id):

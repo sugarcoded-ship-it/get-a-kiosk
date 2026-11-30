@@ -49,7 +49,8 @@ def order_history(
     # customer_token never leaves.
     sql = (
         "SELECT id, queue_date, queue_number, customer_name, status, total_baht, created_at, "
-        "paid_at, ready_at, collected_at, cancelled_at FROM orders "
+        "paid_at, ready_at, collected_at, cancelled_at, cancel_reason, refund_status, refunded_at "
+        "FROM orders "
         f"WHERE {BUSINESS_DAY_SQL} = ?"
     )
     params: list = [day]

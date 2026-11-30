@@ -276,7 +276,9 @@ def test_same_second_payments_keep_their_order(client, clock):
 
 def _press(client, headers, order_id, action):
     """Press a step 12 button: start, done, collect or cancel."""
-    res = client.post(f"/staff/orders/{order_id}/{action}", headers=headers)
+    # Can't make needs a reason since step 22 (RF-N).
+    body = {"reason": "OTHER"} if action == "cancel" else None
+    res = client.post(f"/staff/orders/{order_id}/{action}", headers=headers, json=body)
     assert res.status_code == 200
     return res
 

@@ -1,16 +1,31 @@
 """Get A backend — setup stage (health + menu only)."""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.staff.auth import router as staff_router
-from app.core.db import connect
+from app.core.db import connect, init_db
 from app.customer.orders import router as orders_router
 from app.staff.history import router as staff_history_router
 from app.staff.menu import router as staff_menu_router
 from app.staff.status import router as staff_orders_router
 from app.staff.queue import router as staff_queue_router
 
-app = FastAPI(title="Get A API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """At startup, create missing tables and add missing columns (PLAN step 22), so an older
+    database works without re-seeding. Never deletes or rewrites existing orders."""
+    conn = connect()
+    try:
+        init_db(conn)
+    finally:
+        conn.close()
+    yield
+
+
+app = FastAPI(title="Get A API", lifespan=lifespan)
 app.include_router(staff_router)
 app.include_router(orders_router)
 app.include_router(staff_history_router)

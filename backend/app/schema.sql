@@ -47,6 +47,15 @@ CREATE TABLE IF NOT EXISTS orders (
     ready_at       TEXT,
     collected_at   TEXT,
     cancelled_at   TEXT,
+    -- Step 22: why "Can't make" was pressed, and whether the (simulated) payment was given back.
+    -- Written as column constraints so core/db.py can add the same definitions to an existing
+    -- database with ALTER TABLE (keep both in sync; a test compares them).
+    cancel_reason  TEXT CHECK (cancel_reason IS NULL OR
+                   (cancel_reason IN ('SOLD_OUT', 'SHOP_CLOSING', 'OTHER') AND status = 'CANCELLED')),
+    refund_status  TEXT NOT NULL DEFAULT 'NONE'
+                   CHECK (refund_status IN ('NONE', 'PENDING', 'REFUNDED')
+                          AND (refund_status = 'NONE' OR status = 'CANCELLED')),
+    refunded_at    TEXT CHECK ((refunded_at IS NULL) = (refund_status <> 'REFUNDED')),
     UNIQUE (queue_date, queue_number),
     CHECK ((queue_date IS NULL) = (queue_number IS NULL))
 );
