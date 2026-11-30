@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { changeStatus, fetchQueue, UnauthorizedError } from './staffApi.js'
 import { FONT } from '../shared/ui.jsx'
+import CancelReasonDialog from './CancelReasonDialog.jsx'
 
 // Staff queue page (/staff, PLAN step 13). Shows GET /staff/queue in three columns and moves
 // orders with the step 12 buttons. Refreshes every few seconds so new paid orders appear.
@@ -155,6 +156,7 @@ export default function StaffHome({ username, onLogout, onUnauthorized }) {
   const [message, setMessage] = useState(null)
   const [busyId, setBusyId] = useState(null) // the order whose button is being sent
   const [reloadCount, setReloadCount] = useState(0)
+  const [cancelling, setCancelling] = useState(null) // the order whose Can't make dialog is open
 
   // Load now, then every POLL_MS. reloadCount changes after a button press to load at once.
   useEffect(() => {
@@ -179,19 +181,17 @@ export default function StaffHome({ username, onLogout, onUnauthorized }) {
     }
   }, [reloadCount, onUnauthorized])
 
-  async function handleAction(order, action) {
-    if (
-      action === 'cancel' &&
-      !window.confirm(
-        `Can't make order #${order.queue_number} for ${order.customer_name}?\nThis cannot be undone.`,
-      )
-    ) {
-      return
-    }
+  // Can't make first asks for the reason (step 22); the other buttons act at once.
+  function handleAction(order, action) {
+    if (action === 'cancel') setCancelling(order)
+    else sendAction(order, action)
+  }
+
+  async function sendAction(order, action, body) {
     setBusyId(order.id)
     setMessage(null)
     try {
-      await changeStatus(order.id, action)
+      await changeStatus(order.id, action, body)
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         onUnauthorized()
@@ -211,6 +211,16 @@ export default function StaffHome({ username, onLogout, onUnauthorized }) {
   return (
     <div className={`min-h-screen bg-[#F5EFE6] ${FONT} text-[#241A12]`}>
       <Header username={username} onLogout={onLogout} />
+      {cancelling && (
+        <CancelReasonDialog
+          order={cancelling}
+          onBack={() => setCancelling(null)}
+          onChoose={(reason) => {
+            setCancelling(null)
+            sendAction(cancelling, 'cancel', { reason })
+          }}
+        />
+      )}
 
       <main className="mx-auto flex max-w-[1240px] flex-col gap-[18px] px-6 py-7">
         <div>

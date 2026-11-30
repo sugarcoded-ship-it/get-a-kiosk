@@ -81,7 +81,9 @@ def _place(client, name="Natt", pay="success"):
 
 
 def _press(client, staff, order_id, action):
-    res = client.post(f"/staff/orders/{order_id}/{action}", headers=staff)
+    # Can't make needs a reason since step 22 (RF-N).
+    body = {"reason": "OTHER"} if action == "cancel" else None
+    res = client.post(f"/staff/orders/{order_id}/{action}", headers=staff, json=body)
     assert res.status_code == 200
     return res
 

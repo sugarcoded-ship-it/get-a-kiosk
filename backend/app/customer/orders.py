@@ -76,7 +76,8 @@ def create_order(order: OrderIn):
 def _order_view(conn: sqlite3.Connection, token: str) -> dict:
     """The one order that belongs to this token, as the customer sees it. Unknown token -> 404."""
     order = conn.execute(
-        "SELECT id, status, customer_name, total_baht, queue_date, queue_number, created_at "
+        "SELECT id, status, customer_name, total_baht, queue_date, queue_number, created_at, "
+        "cancel_reason, refund_status "
         "FROM orders WHERE customer_token = ?",
         (token,),
     ).fetchone()
@@ -113,6 +114,8 @@ def _order_view(conn: sqlite3.Connection, token: str) -> dict:
         "queue_date": order["queue_date"],
         "orders_ahead": orders_ahead,
         "created_at": order["created_at"],
+        "cancel_reason": order["cancel_reason"],  # step 22: why "Can't make" was pressed
+        "refund_status": order["refund_status"],  # NONE, PENDING or REFUNDED
         "items": [dict(row) for row in items],
     }
 

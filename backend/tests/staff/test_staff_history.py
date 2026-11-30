@@ -193,7 +193,8 @@ def test_order_fields_and_items(client, clock):
     paid = by_name["Natt"]
     assert set(paid) == {
         "id", "queue_date", "queue_number", "customer_name", "status", "total_baht", "created_at",
-        "paid_at", "ready_at", "collected_at", "cancelled_at", "items",
+        "paid_at", "ready_at", "collected_at", "cancelled_at", "cancel_reason", "refund_status",
+        "refunded_at", "items",
     }
     assert paid["status"] == "PAID"
     assert paid["queue_number"] == 1

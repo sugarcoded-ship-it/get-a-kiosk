@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { fetchHistory, UnauthorizedError } from './staffApi.js'
+import { fetchHistory, markRefunded, UnauthorizedError } from './staffApi.js'
 import { FONT } from '../shared/ui.jsx'
+import { shortReason } from './cancelReasons.js'
 
-// Staff order history (/staff/history). Read-only: no status buttons here.
+// Staff order history (/staff/history). No status buttons here; the only action is "Mark
+// refunded" on a cancelled order whose refund is pending (step 22).
 // Every price and total shown comes from the server.
 // Wide screens (>= 768px) get a table; phones get one card per order.
 
@@ -96,10 +98,39 @@ function PaidAt({ order }) {
   )
 }
 
+// Step 22: on a cancelled order, why it was cancelled and where the refund stands, plus the
+// "Mark refunded" button while the refund is pending. Nothing for other statuses.
+function RefundLine({ order, busy, onRefund }) {
+  if (order.status !== 'CANCELLED') return null
+  const reason = shortReason(order.cancel_reason)
+  const refund =
+    order.refund_status === 'REFUNDED'
+      ? `Refunded ${bangkokTime(order.refunded_at)}`
+      : order.refund_status === 'PENDING'
+        ? 'Refund pending'
+        : null
+  const text = [reason, refund].filter(Boolean).join(' · ')
+  return (
+    <div className="mt-1.5 flex flex-col items-start gap-1.5">
+      {text && <span className="text-xs font-semibold text-[#8A2A24]">{text}</span>}
+      {order.refund_status === 'PENDING' && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onRefund(order)}
+          className="min-h-11 rounded-[10px] border border-[#E7DED2] bg-white px-3 text-xs font-bold text-[#2B1D14] disabled:opacity-50 md:min-h-9"
+        >
+          Mark refunded
+        </button>
+      )}
+    </div>
+  )
+}
+
 const TH = 'border-b border-[#E7DED2] bg-[#FBF8F4] px-4 py-3 text-xs font-bold uppercase tracking-[0.04em] text-[#6E6257]'
 const TD = 'border-b border-[#E7DED2] px-4 py-3.5 align-top'
 
-function OrdersTable({ orders }) {
+function OrdersTable({ orders, busyId, onRefund }) {
   return (
     <div className={`${BOX} hidden overflow-x-auto md:block`}>
       <table className="w-full min-w-[860px] border-collapse text-left text-sm">
@@ -124,6 +155,7 @@ function OrdersTable({ orders }) {
               <td className={`${TD} whitespace-nowrap font-semibold`}>{order.total_baht} ฿</td>
               <td className={TD}>
                 <StatusBadge status={order.status} />
+                <RefundLine order={order} busy={busyId === order.id} onRefund={onRefund} />
               </td>
               <td className={`${TD} whitespace-nowrap`}>
                 <PaidAt order={order} />
@@ -136,7 +168,7 @@ function OrdersTable({ orders }) {
   )
 }
 
-function OrderCards({ orders }) {
+function OrderCards({ orders, busyId, onRefund }) {
   return (
     <ul className="flex flex-col gap-3 md:hidden">
       {orders.map((order) => (
@@ -149,6 +181,7 @@ function OrderCards({ orders }) {
             {order.customer_name} <span className="text-xs font-normal text-[#6E6257]">Order {order.id}</span>
           </p>
           <p className="mt-1 text-sm">{itemsLabel(order.items)}</p>
+          <RefundLine order={order} busy={busyId === order.id} onRefund={onRefund} />
           <div className="mt-3 flex items-end justify-between gap-3 text-sm">
             <div>
               <span className="text-[#6E6257]">Paid </span>
@@ -218,6 +251,8 @@ export default function StaffHistory({ username, onLogout, onUnauthorized }) {
   const [reloadCount, setReloadCount] = useState(0)
   // The last finished request: which filters it was for, plus its orders or error.
   const [result, setResult] = useState(null)
+  const [busyId, setBusyId] = useState(null) // the order whose Mark refunded is being sent
+  const [message, setMessage] = useState(null)
 
   const key = `${date}|${status}|${reloadCount}`
   const loading = result?.key !== key
@@ -241,6 +276,27 @@ export default function StaffHistory({ username, onLogout, onUnauthorized }) {
       cancelled = true
     }
   }, [key, date, status, onUnauthorized])
+
+  async function handleRefund(order) {
+    setBusyId(order.id)
+    setMessage(null)
+    try {
+      await markRefunded(order.id)
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        onUnauthorized()
+        return
+      }
+      setMessage(
+        err.status === 409 || err.status === 404
+          ? `Order ${order.id} was already changed (maybe in another tab). The list has been refreshed.`
+          : 'Could not mark the refund. Please try again.',
+      )
+    } finally {
+      setBusyId(null)
+      setReloadCount((n) => n + 1)
+    }
+  }
 
   let content
   if (!date) {
@@ -269,8 +325,8 @@ export default function StaffHistory({ username, onLogout, onUnauthorized }) {
   } else {
     content = (
       <>
-        <OrdersTable orders={result.orders} />
-        <OrderCards orders={result.orders} />
+        <OrdersTable orders={result.orders} busyId={busyId} onRefund={handleRefund} />
+        <OrderCards orders={result.orders} busyId={busyId} onRefund={handleRefund} />
       </>
     )
   }
@@ -313,6 +369,12 @@ export default function StaffHistory({ username, onLogout, onUnauthorized }) {
             </p>
           )}
         </div>
+
+        {message && (
+          <p role="status" className="rounded-[12px] bg-[#FBEBDC] px-4 py-3 text-sm text-[#9A4F17]">
+            {message}
+          </p>
+        )}
 
         {content}
 
