@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { fetchOrder, OrderNotFoundError } from './orderApi.js'
 import { listOrders, removeOrder } from './orderStorage.js'
 
-// Saved orders are refreshed less often than the order on a status page: they only need to be
-// roughly current, and there can be up to 10 of them. The status page turns this off (poll: false).
-const SAVED_POLL_MS = 30000
+// Saved orders are refreshed as often as the order on a status page: 2 s (was 30 s until
+// 2026-12-03), so the menu and /orders keep up with staff. Each refresh asks for every saved order
+// (up to 10). The status page turns this off (poll: false).
+const SAVED_POLL_MS = 2000
 
 // A cancelled order whose (simulated) refund hasn't been marked done yet (step 22). It stays saved
 // so the menu can show "Refund pending" until staff press Mark refunded.
@@ -24,7 +25,7 @@ export function isFinished(order) {
 
 // The saved orders as [{ token, order }], newest first, leaving out `excludeToken`:
 // `orders` are the active ones, `refunds` the cancelled ones with a refund pending (step 22).
-// Loaded when the page opens, every 30 s while the tab is visible (unless poll is false), and
+// Loaded when the page opens, every 2 s while the tab is visible (unless poll is false), and
 // whenever `refreshKey` changes. Removal rules: the server doesn't know it (404) or it is finished
 // (see isFinished) -> forgotten. After a network error the order is kept, with its last known data,
 // or with order = null if it was never loaded. `loaded` is false until the first load finishes.

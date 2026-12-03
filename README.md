@@ -99,6 +99,9 @@
   - `backend/requirements.txt` pins `uvloop`, which does not install on Windows (see AGENTS.md).
   - No deployment setup (HTTPS, production database, production CORS); local use only.
   - Each customer is assumed to use their own phone: the browser remembers the orders it placed (at most 10, for 24 hours), so on a shared device the next person would see earlier customers' orders.
-  - While a cancelled order's refund is pending, the menu shows a "Refund pending" notice that opens the order. Once staff press Mark refunded, the notice disappears (within 30 s) and the order leaves the browser's list, so the customer sees "Refunded" only by reopening the order link (`/order/<token>`). The cancelled screen does not refresh by itself.
+  - While a cancelled order's refund is pending, the menu shows a "Refund pending" notice that opens the order. Once staff press Mark refunded, the notice disappears (within 2 s) and the order leaves the browser's list, so the customer sees "Refunded" only by reopening the order link (`/order/<token>`). The cancelled screen does not refresh by itself.
   - The customer token is part of the order link (`/order/<token>`), so it appears in the browser history and address bar; anyone with the link can see that order (no login needed).
   - The customer menu loads which drinks are sold out when it opens; a drink switched off while a customer has the menu open still looks available until the page reloads, but the server refuses it with 409 at "Place order" or payment.
+  - Pages update by asking the server every 2 s (polling), not instantly; the menu asks for each saved order separately, so one phone with 10 saved orders sends about 5 requests a second.
+  - No shop opening hours (PLAN.md step 19, optional, not built): orders are accepted at any time.
+  - No automated test for a server restart or two payments at the same moment (PLAN.md step 17, dropped), and no automated frontend tests; the customer and staff pages were checked by hand (EVIDENCE.md).
