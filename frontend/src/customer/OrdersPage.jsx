@@ -1,5 +1,5 @@
 // "Your orders" (/orders): every active order this browser placed, newest first. Opened from the
-// menu's "View active orders (n)" button. Same removal rules and 30 s refresh as the status page.
+// menu's "View active orders (n)" button. Same removal rules and 2 s refresh as the status page.
 import { useSavedOrders } from './savedOrders.js'
 import { OrderRows } from './OrderRows.jsx'
 import { Shell } from './OrderStatus.jsx'

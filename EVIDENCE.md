@@ -16,9 +16,9 @@
 #### F1-N — Feature 1: normal case
 - Behaviour being checked: A customer orders drinks, enters a pickup name, pays through the mock gateway and receives a queue number. 
 - Expected outcome, written before AI-generated test code: customer "Natt" orders Latte · Iced × 1, 50% sweet (40 ฿) and Milk Tea · Iced · L × 2, 25% sweet (2 × 30 = 60 ฿); the order is saved as PENDING_PAYMENT with total 100 ฿ and no queue number; after "Simulate payment success" the order becomes PAID, gets the next queue number (e.g. #12 if the last paid order was #11) and records paid_at; the status page shows "#12 — Paid, in the queue" with the items and the name Natt.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: `cd backend && pytest -v tests/customer/test_orders.py`: `test_create_order_without_login` (PENDING_PAYMENT, total 100 ฿, line totals 40 and 60, no queue number or queue date stored), `test_payment_success_gives_queue_number` (PAID, queue number 1 for the first paid order of the day, queue_date and paid_at from a fake `utc_now()`), `test_view_own_order_without_login` (the status data shows the name, items and total). The queue number shown on the status page is checked in M1.
+- Actual result: passed (2026-12-03, 3 of 3; full suite 354 passed). The status page with the queue number, items and name: passed in M1.
+- Correction and rerun, if needed: none needed.
 
 #### F1-R — Feature 1: rejected action
 - Behaviour being checked: failed payments and invalid orders never reach the shop.
@@ -30,16 +30,16 @@
 #### F1-B — Feature 1: boundary / interaction
 - Behaviour being checked: the server calculates the total itself, and queue numbers follow the order in which payments complete.
 - Expected outcome, written before AI-generated test code: if the client sends a wrong price or total (e.g. 1 ฿ for a Latte), the saved total is still calculated from menu prices (40 + 2 × 30 = 100 ฿); if order A is created before order B but B is paid first, B gets #n and A gets #n+1; paying the same order twice does not change its queue number or create a second one. Accepted boundaries: a 20-character name, quantity 10, and the name "  Natt  " saved as "Natt". Daily reset, with a fake `utc_now()`: an order paid at 2026-11-20T16:59:00Z (23:59 Bangkok, 20 Nov) gets #n with queue_date 2026-11-20; the next order paid at 2026-11-20T17:00:00Z (00:00 Bangkok, 21 Nov) gets #1 with queue_date 2026-11-21; an order paid at 2026-11-21T00:00:00Z (UTC midnight, 07:00 Bangkok) gets #2, not #1.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: `cd backend && pytest -v tests/customer/test_orders.py`: `test_client_sent_prices_are_ignored` (a Latte sent as 1 ฿ and a fake total → saved total 100 ฿, unit prices 40 and 30), `test_queue_numbers_follow_payment_order` (A created first, B paid first → B #1, A #2), `test_paying_twice_keeps_queue_number` (same number again, no number used up, a late failure changes nothing), `test_boundary_values_accepted` (20-character name, quantity 10, "  Natt  " saved as "Natt"), `test_queue_number_restarts_at_bangkok_midnight` (16:59Z / 17:00Z / next 00:00Z with a fake `utc_now()`).
+- Actual result: passed (2026-12-03, 5 of 5; full suite 354 passed).
+- Correction and rerun, if needed: none needed.
 
 #### F1-A — Feature 1: access
 - Behaviour being checked: customers do not need to log in to order, but they can only see their own order and cannot use shop actions.
 - Expected outcome, written before AI-generated test code: a customer with no login can view the menu, create an order and view that order's status; viewing an order returns only that order's details, never other customers' orders; calling the shop queue, order history or status-change endpoints without a shop login returns 401 and changes nothing.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: `cd backend && pytest -v`: no login for the customer: `test_orders.py::test_create_order_without_login`, `test_view_own_order_without_login` (also: the response has no `customer_token`); only their own order: `test_orders.py::test_token_shows_only_its_own_order`, `test_customer_token.py::test_each_token_shows_only_its_own_order_status`; shop endpoints without a staff login → 401, nothing changed: `test_staff_queue.py` and `test_staff_history.py` (`test_no_token_401_and_nothing_changes`, `test_customer_token_401_and_nothing_changes`), `test_staff_orders.py::test_buttons_need_staff_login` (Start, Done, Collected and Can't make).
+- Actual result: passed (2026-12-03, 20 of 20; full suite 354 passed).
+- Correction and rerun, if needed: none needed.
 
 ### Feature 2 — Shop queue and order status
 
@@ -53,7 +53,7 @@
 - Actual result:
   - Queue (step 11): 15 passed, full suite 158 passed (2026-11-21); with the real Start / Done / Collected the queue showed PAID → PREPARING → READY → gone. Manual: ghost1, PAID, queue number 1, 175 ฿, drinks listed, no `customer_token`.
   - Queue page (step 13): the order appeared in "To make" without a reload; Start → "Making", Done → "Ready for pickup", Collected → gone; the customer's page followed (Making, Ready, Enjoy) (2026-11-21).
-  - Step 12: passed (2026-11-30, 44 passed in `test_staff_orders.py`, 354 in total; 1 warning: StarletteDeprecationWarning about httpx in the test client). Customer page and history parts: Pending (M1).
+  - Step 12: passed (2026-11-30, 44 passed in `test_staff_orders.py`, 354 in total; 1 warning: StarletteDeprecationWarning about httpx in the test client). Customer page and history parts: passed in M1 (2026-12-03).
 - Correction and rerun, if needed: queue and queue page: none needed; step 12: none needed.
 
 #### F2-R — Feature 2: rejected action
@@ -86,7 +86,7 @@
 - Actual result:
   - Queue (step 11): no token, a customer token, an expired session (exactly 8 h) and a logged-out token → 401, rows unchanged; manual: 401 `{"detail":"Not logged in"}` (2026-11-21).
   - Queue page (step 13): admin / admin opened the queue; Log out → back to the login page (2026-11-21).
-  - Step 12: passed (2026-11-30, 12 of the 44 tests in `test_staff_orders.py`; 354 in total). Expired session on Start / Done / Collected: Pending.
+  - Step 12: passed (2026-11-30, 12 of the 44 tests in `test_staff_orders.py`; 354 in total). Expired session on Start / Done / Collected: not tested on these endpoints; they use the same `require_staff`, whose 8 h expiry is tested in `test_auth.py::test_expired_token_rejected_and_removed` (SL-B) and `test_staff_queue.py::test_expired_session_401`.
 - Correction and rerun, if needed: queue and queue page: none needed; step 12: none needed. Since step 22, Can't make sends a reason in these tests; the 401 comes before the body is checked (RF-A), so expected results are unchanged.
 
 ### Manual walkthrough
@@ -94,9 +94,9 @@
 #### M1 — Full workflow on the website
 - Behaviour being checked: one customer and the shop complete a full order in the browser, plus one failed payment.
 - Expected outcome, written before AI-generated test code: on a phone, a customer orders Latte · Iced × 1 (50% sweet) and Milk Tea · Iced · L × 2 (25% sweet), total 100 ฿, pays with "Simulate payment success" and sees a queue number; on a laptop, the shop logs in, sees the order in "To make", presses Start, Done and Collected, and the customer's page changes to Making, Ready and "Enjoy"; a second order paid with "Simulate payment failure" shows "Payment didn't go through", never appears in the queue, and appears in the order history as PAYMENT_FAILED.
-- Test reference and command, or manual steps: Pending
-- Actual result: Pending
-- Correction and rerun, if needed: Pending
+- Test reference and command, or manual steps: phone (customer) and laptop (staff) on the same Wi-Fi, fresh database from `python seed.py`; follow the expected outcome above, with the customer's status page open while staff press Start, Done and Collected; then /staff/history for the failed order.
+- Actual result: passed in the browser (2026-12-03, checked by the team, reported by Pakawun): every part of the expected outcome behaved as described.
+- Correction and rerun, if needed: none needed.
 
 ### Staff login
 
@@ -189,10 +189,10 @@ Setup for every check: Terminal 1: `cd backend`, activate `.venv`, `python seed.
 
 #### MO-R — Multiple orders: rejected action
 - Behaviour being checked: finished or unknown orders leave the list, and nothing else removes one.
-- Expected outcome, written after the step 21 code, before the manual check: an order that becomes COLLECTED, or CANCELLED with no refund pending (seen on its page, or on /orders or the menu within 30 s), or whose token the server answers with 404 is removed from the list and the menu count drops; a CANCELLED order with a refund pending leaves "View active orders" (the count drops) but stays saved as a "Refund pending" notice on the menu until staff press Mark refunded (see RF-M); "Start a new order" on a failed payment removes only that order; going back to the menu, a network error or a stopped backend never removes an order (rows show "Couldn't load right now" and fill in again once the backend is back). Changed 2026-11-30, after step 22, before the MO manual checks were run: the original outcome was "an order that becomes COLLECTED or CANCELLED … is removed from the list"; a cancelled order with a pending refund now stays saved so the menu can show it. Decided by Waranyu Chunhachatcharachai 6681376
+- Expected outcome, written after the step 21 code, before the manual check: an order that becomes COLLECTED, or CANCELLED with no refund pending (seen on its page, or on /orders or the menu within 2 s (30 s until 2026-12-03, see PLAN.md revisions)), or whose token the server answers with 404 is removed from the list and the menu count drops; a CANCELLED order with a refund pending leaves "View active orders" (the count drops) but stays saved as a "Refund pending" notice on the menu until staff press Mark refunded (see RF-M); "Start a new order" on a failed payment removes only that order; going back to the menu, a network error or a stopped backend never removes an order (rows show "Couldn't load right now" and fill in again once the backend is back). Changed 2026-11-30, after step 22, before the MO manual checks were run: the original outcome was "an order that becomes COLLECTED or CANCELLED … is removed from the list"; a cancelled order with a pending refund now stays saved so the menu can show it. Decided by Waranyu Chunhachatcharachai 6681376
 - Test reference and command, or manual steps: with /orders open, staff Start → Done → Collected on one order and "Can't make" on another; change one token inside `geta.orders` in DevTools → Local Storage and reload; press "Start a new order" on a failed payment; stop the backend, reload /orders, restart it.
 - Actual result: passed in the browser (2026-11-30, Waranyu with Natthakul, phone + laptop, fresh database from `python seed.py`, one session together with the MO checks), against the expected outcome as changed on 2026-11-30: after Start → Done → Collected the order left /orders within 30 s and the menu count dropped; after Can't make the order left "View active orders" and stayed as the "Refund pending" notice on the menu, which disappeared after Mark refunded (see RF-M); an order whose token was changed in `geta.orders` was removed on reload; "Start a new order" on a failed payment removed only that order; going back to the menu removed nothing; with the backend stopped, /orders showed "Couldn't load right now" and removed nothing, and the rows filled in again after a restart. A 404 while paying was checked separately in Pakawun's entry ("404 while paying", 2026-11-25) and not repeated here.
-- Correction and rerun, if needed: none needed.
+- Correction and rerun, if needed: rerun after the refresh changed from 30 s to 2 s (2026-12-03, checked by the team, reported by Pakawun): passed, every part of the expected outcome behaved as described.
 
 #### MO-B — Multiple orders: boundary / interaction
 - Behaviour being checked: one order, no orders, unpaid orders, the limits, and an order saved before step 21.
@@ -288,9 +288,18 @@ Setup for every automated check: a fresh test database with the menu and the tes
 
 #### RF-M — Refund status: manual check in the browser
 - Behaviour being checked: staff and the customer can use and see the reason and refund status on a laptop and a phone.
-- Expected outcome, written before AI-generated test code: on the phone, Natt pays the 100 ฿ order; on the laptop at /staff, "Can't make" asks for a reason ("A drink is sold out", "The shop is closing", "Other reason") with a way to back out; backing out changes nothing; choosing "A drink is sold out" removes the card from the queue; within 5 s the phone shows "Sorry, we can't make this order", "Reason: a drink is sold out" and "Refund pending · 100 ฿"; back on the phone's menu, a "Refund pending · Order #n · 100 ฿" notice appears above "View active orders" (the cancelled order is no longer counted there), and tapping it opens the order with the reason; /staff/history shows the order CANCELLED with "Sold out · Refund pending" and a "Mark refunded" button (only on orders whose refund is pending); pressing it shows "Refunded" with the Bangkok time and the button disappears; within 30 s the menu notice disappears (no "Refunded" message on the menu); reopening the order link on the phone shows "Refunded · 100 ฿"; pressing "Mark refunded" in two tabs → the second shows "already changed"; at phone width nothing scrolls sideways.
+- Expected outcome, written before AI-generated test code: on the phone, Natt pays the 100 ฿ order; on the laptop at /staff, "Can't make" asks for a reason ("A drink is sold out", "The shop is closing", "Other reason") with a way to back out; backing out changes nothing; choosing "A drink is sold out" removes the card from the queue; within 2 s (5 s until 2026-12-03, see PLAN.md revisions) the phone shows "Sorry, we can't make this order", "Reason: a drink is sold out" and "Refund pending · 100 ฿"; back on the phone's menu, a "Refund pending · Order #n · 100 ฿" notice appears above "View active orders" (the cancelled order is no longer counted there), and tapping it opens the order with the reason; /staff/history shows the order CANCELLED with "Sold out · Refund pending" and a "Mark refunded" button (only on orders whose refund is pending); pressing it shows "Refunded" with the Bangkok time and the button disappears; within 2 s (30 s until 2026-12-03) the menu notice disappears (no "Refunded" message on the menu); reopening the order link on the phone shows "Refunded · 100 ฿"; pressing "Mark refunded" in two tabs → the second shows "already changed"; at phone width nothing scrolls sideways.
 - Test reference and command, or manual steps: Terminal 1: `cd backend`, activate `.venv`, `rm geta.db`, `python seed.py`, `uvicorn app.main:app --reload`. Terminal 2: `cd frontend`, `npm run dev`; the phone opens the Network address Vite prints. Pay Natt's 100 ฿ order on the phone; at /staff press Can't make (Back, Esc and Tab first, then "A drink is sold out"); watch the phone's order page and menu; Mark refunded at /staff/history in two tabs; watch the menu and reopen the order link; Start then Can't make with "The shop is closing" on a second order; phone width in the browser's device mode. Run in the same session as MO-N, MO-R, MO-B, MO-A and MO-M.
 - Actual result: passed in the browser (2026-11-30, Waranyu with Natthakul, phone + laptop, fresh database from `python seed.py`, one session together with the MO checks): Can't make showed the three reasons and Back; Back and Esc changed nothing and Tab stayed in the dialog; "A drink is sold out" removed the card; within 5 s the phone showed "Sorry, we can't make this order", "Reason: a drink is sold out" and "Refund pending · 100 ฿"; the menu showed the "Refund pending · Order #n · 100 ฿" notice above "View active orders" (the order no longer counted), and tapping it opened the order with the reason; /staff/history showed "Sold out · Refund pending" with "Mark refunded" on that order only; pressing it showed "Refunded" with the Bangkok time and the button disappeared; the second tab showed "already changed"; the menu notice disappeared within 30 s with no "Refunded" message; reopening the link showed "Refunded · 100 ฿"; Can't make from PREPARING with "The shop is closing" showed "Reason: the shop is closing"; at phone width nothing scrolled sideways, including /staff/history.
+- Correction and rerun, if needed: rerun after the refresh changed to 2 s (order page from 5 s, menu from 30 s) (2026-12-03, checked by the team, reported by Pakawun): passed, every part of the expected outcome behaved as described.
+
+### Quantity on the menu
+
+#### QA-M — Quantity on the menu: manual check in the browser
+- Behaviour being checked: a customer can change how many of each option they want from the menu, and different options of the same drink are kept apart.
+- Expected outcome, written after the step 23 code, before the manual check: add Black Tea · Iced M, 100% sweet → its card has a dark border and a row "Iced M · 100% sweet" with − 1 +, the bottom bar shows 1 drink, 20 ฿; + on the row → 2, bar 2 drinks, 40 ฿; + stops at 10; tap the card, add Black Tea · Iced M, 50% sweet → a second row with − 1 +; add Iced M, 100% sweet again → the first row's number goes up (no new row); − at 1 removes that row, and with no rows left the card goes back to its plain look with + and the bar disappears; "View order" shows the same lines and amounts; the placed order's total is the server's; a sold-out drink still can't be opened; at phone width nothing scrolls sideways and the buttons work with Tab + Enter.
+- Test reference and command, or manual steps: in the browser on the customer menu, at phone width, following the expected outcome above. Backend rules for quantity (1–10) and totals are already covered by F1-B.
+- Actual result: passed in the browser (2026-12-03, checked by the team, reported by Pakawun): every part of the expected outcome behaved as described.
 - Correction and rerun, if needed: none needed.
 
 ## Member contributions
@@ -298,7 +307,7 @@ Setup for every automated check: a fresh test database with the menu and the tes
 - My technical contribution:
   - Staff login: `POST /staff/login`, `/staff/logout`, `GET /staff/me`, a reusable `require_staff` check for staff-only endpoints, 8-hour sessions, and a login attempt limit; 11 backend tests (SL-N, SL-R, SL-B, SL-A); the staff login page and a placeholder staff home.
   - Staff queue (step 11): `GET /staff/queue`, staff only: PAID, PREPARING and READY orders from all days, oldest payment first, without `customer_token`; 15 backend tests. Code and tests written by the AI from my approved plan.
-  - Queue page (step 13): `/staff` in three columns (To make, Making, Ready for pickup) with Start, Done, Collected and Can't make; refreshes every 5 s. Code written by the AI from my approved plan.
+  - Queue page (step 13): `/staff` in three columns (To make, Making, Ready for pickup) with Start, Done, Collected and Can't make; refreshes every 5 s (2 s since 2026-12-03, see PLAN.md revisions). Code written by the AI from my approved plan.
 - References:
   - Staff login: `backend/app/auth.py`, `backend/tests/test_auth.py`, `frontend/src/staffApi.js`, `frontend/src/Staff*.jsx`; commits b0d1dcb, 0f4a861, fb3ce94. Built on Earth's `security.py`, staff tables and test account (not changed by me).
   - Staff queue: `backend/app/staff_queue.py`, `backend/tests/test_staff_queue.py`, 2 lines in `main.py`; commits 5b723e5, bd051fb (real-button tests). Built on Pakawun's `orders.py` (not changed by me).
@@ -331,7 +340,7 @@ Setup for every automated check: a fresh test database with the menu and the tes
   - Business day: `backend/app/core/shop_time.py` (was `backend/app/shop_time.py`), `backend/tests/core/test_shop_time.py` (was `backend/tests/test_shop_time.py`), `backend/app/staff/history.py` (was `backend/app/staff_history.py`), `backend/tests/staff/test_staff_history.py` (was `backend/tests/test_staff_history.py`); `EVIDENCE.md`, `PLAN.md`; commits 4bc572d, 088a6bd.
   - Validation: `backend/app/customer/validation.py` (was `backend/app/validation.py`), `backend/tests/customer/test_validation.py` (was `backend/tests/test_validation.py`), `backend/app/customer/orders.py` (was `backend/app/orders.py`) (Pakawun's file), `backend/tests/customer/test_orders.py` (was `backend/tests/test_orders.py`) (Pakawun's file), `frontend/src/customer/OrderPage.jsx` (was `frontend/src/OrderPage.jsx`) (Pakawun's file), `frontend/src/customer/OrderStatus.jsx` (was `frontend/src/OrderStatus.jsx`) (Pakawun's file), `frontend/src/customer/orderApi.js` (was `frontend/src/orderApi.js`) (Pakawun's file); `EVIDENCE.md`, `PLAN.md`; commit 2562bf2. Changed Pakawun's payment test in `test_orders.py` from 422 to 400; he reviewed the PR.
   - Files grouped by job: imports and paths in backend/app/, backend/tests/, frontend/src/ (no behaviour change); removed frontend/src/App.jsx; commit dccbe4a.
-  - Sold-out switch: `backend/app/staff/menu.py` (new), `backend/app/core/availability.py`, `backend/app/customer/validation.py`, `backend/app/main.py` (`/menu`: Waranyu's part, per PR #17), the sold-out check on create and pay in `backend/app/customer/orders.py` (Pakawun's file) [INK: confirm he OK'd it], `backend/tests/staff/test_sold_out.py`, `backend/tests/core/test_setup.py`, `backend/tests/customer/test_validation.py`, `backend/tests/customer/test_orders.py` (Pakawun's file; comments only), `backend/tests/staff/test_staff_orders.py` (Waranyu's file; comments and a blank line only), `frontend/src/staff/StaffMenu.jsx`, `frontend/src/staff/menuApi.js`, `frontend/src/staff/StaffApp.jsx` (Chaiyanun's file), a "Menu" link in `frontend/src/staff/StaffHome.jsx` (Chaiyanun's file) and `frontend/src/staff/StaffHistory.jsx`, greyed drinks in `frontend/src/customer/OrderPage.jsx` (Pakawun's file); `EVIDENCE.md`, `PLAN.md`, `README.md`; commits fd97f55, 35dbc5f, e54984a, merged in PR #17 (2026-11-29).
+  - Sold-out switch: `backend/app/staff/menu.py` (new), `backend/app/core/availability.py`, `backend/app/customer/validation.py`, `backend/app/main.py` (`/menu`: Waranyu's part, per PR #17), the sold-out check on create and pay in `backend/app/customer/orders.py` (Pakawun's file, with his OK), `backend/tests/staff/test_sold_out.py`, `backend/tests/core/test_setup.py`, `backend/tests/customer/test_validation.py`, `backend/tests/customer/test_orders.py` (Pakawun's file; comments only), `backend/tests/staff/test_staff_orders.py` (Waranyu's file; comments and a blank line only), `frontend/src/staff/StaffMenu.jsx`, `frontend/src/staff/menuApi.js`, `frontend/src/staff/StaffApp.jsx` (Chaiyanun's file), a "Menu" link in `frontend/src/staff/StaffHome.jsx` (Chaiyanun's file) and `frontend/src/staff/StaffHistory.jsx`, greyed drinks in `frontend/src/customer/OrderPage.jsx` (Pakawun's file); `EVIDENCE.md`, `PLAN.md`, `README.md`; commits fd97f55, 35dbc5f, e54984a, merged in PR #17 (2026-11-29).
   - Mascot: `frontend/src/shared/Mascot.jsx`, `frontend/src/shared/MascotPeek.jsx`, `frontend/src/shared/mascot.css`, `frontend/src/shared/Confetti.jsx`, `frontend/src/shared/DrinkCup.jsx`, `frontend/src/customer/OrderPage.jsx` (Pakawun's file), `frontend/src/customer/OrderStatus.jsx` (Pakawun's file); commits 3d7a257, 84193fb, merged in PR #18 (2026-11-29).
   - Step 22 changes in my files, approved by me: Waranyu's startup hook in `main.py`, the refund fields and "Mark refunded" in `staff/history.py` and `StaffHistory.jsx`, 3 keys in `test_staff_history.py`.
 - What I inspected:
@@ -358,18 +367,28 @@ Setup for every automated check: a fresh test database with the menu and the tes
   - Customer ordering and payment: `POST /orders`, `GET /orders/{token}`, `POST /orders/{token}/pay` (simulated payment, queue number on success, PAYMENT_FAILED on failure, a failed order can be paid again); 20 backend tests; the customer menu, drink details, order and pickup-name screens, the mock payment gateway and the order status page; app icons and web manifest.
   - Saved order token: the status page forgets an order the server answers with 404 or that is COLLECTED / CANCELLED; 6 backend tests that the token keeps working with no login and that unknown or near-miss tokens get 404.
   - Review of the customer pages after step 21: checked `OrderPage.jsx` and `OrderStatus.jsx` against the step 21 removal rules and the existing `ApiError` messages; fixed a 404 while paying.
+  - Quantity on the menu (step 23): − n + on each menu card, one row per option (type + sweetness), so the amount can be changed without opening "View order"; code written by the AI from my approved plan.
+  - Faster refresh (2026-12-03): the customer's order status page, the staff queue page, and the menu / "Your orders" now refresh every 2 s (were 5 s, 5 s and 30 s).
 - References:
   - Ordering and payment: `backend/app/customer/orders.py` (was `orders.py`), `backend/tests/customer/test_orders.py`, `frontend/src/customer/OrderPage.jsx`, `OrderStatus.jsx`, `frontend/public/` icons and manifest; commit e4e40be.
   - Saved order token: `OrderStatus.jsx` (commit 3ab88e2), `backend/tests/customer/test_customer_token.py` (commit 2e55274).
   - Behaviour checks: commit 22e06e6.
-  - 404 while paying: `PaymentScreen` in `frontend/src/customer/OrderStatus.jsx`; commit [hash]. Built on Waranyu's step 21 `orderStorage.js` and `savedOrders.js` (not changed by me).
+  - 404 while paying: `PaymentScreen` in `frontend/src/customer/OrderStatus.jsx`; commit 94af5af, merged in PR #15 (2026-11-25). Built on Waranyu's step 21 `orderStorage.js` and `savedOrders.js` (not changed by me).
+  - Quantity on the menu: `MenuScreen` in `frontend/src/customer/OrderPage.jsx` (reuses `Stepper` from `frontend/src/shared/ui.jsx`, not changed); branch feat/customer-add.
+  - Faster refresh: `POLL_MS` in `frontend/src/customer/OrderStatus.jsx` and in Chaiyanun's `frontend/src/staff/StaffHome.jsx`, `SAVED_POLL_MS` in Waranyu's `frontend/src/customer/savedOrders.js` (plus comments in `OrdersPage.jsx` and `OrderPage.jsx`); branch feat/customer-add.
 - What I inspected:
   - 404 while paying: the AI's review of the two customer pages, which found three issues: (1) a 404 while paying showed "Could not reach the server" and kept the order, against step 21's "only COLLECTED, CANCELLED or 404 remove one" (there since e4e40be); (2) a 404 during the 5 s refresh of an order already on screen is ignored; (3) a 500 on first load says "Cannot reach the server". I checked the diff and the real test output, and a deliberate break: with the fix line removed, 6 checks failed (the network message and the order kept); restored, 28 passed.
+  - Quantity on the menu: the AI's plan with a layout sketch before any code; the real lint, build and `pytest` output; QA-M in the browser with the team.
+  - Faster refresh: asked why the refresh was 5 s; the git history showed it came with my own first status page (e4e40be) and was copied to the queue page (bd051fb), with no reason recorded. Checked every document line that named 5 s or 30 s, and reran RF-M and MO-R in the browser with 2 s.
 - My decision and reason:
+  - Quantity on the menu: a row with − n + for each option (type + sweetness) instead of one badge, because the same drink with two options is two lines in the order; the card itself still opens the option screen, so adding a new option works as before.
+  - Faster refresh: 2 s so customers see Making / Ready, and staff see a new order, sooner. Still polling instead of WebSockets, because that needs no backend change. The menu now asks for every saved order every 2 s (up to 10, so up to about 5 requests a second per phone), which is fine for one small shop.
   - 404 while paying: fixed only issue (1), because it is the only one that breaks a rule in PLAN.md; (2) is minor because `/orders` and the menu still remove the order within 30 s, and (3) is wording only and older than step 21. The payment screen reuses the existing "not found" path, so removing an order stays in one place. Tested in a throwaway headless-Chrome script instead of adding a frontend test tool, because a new dependency needs the team's approval.
 - Supporting evidence:
   - 404 while paying: MO-R; 28 of 28 browser checks passed (normal, 404, backend stopped, 409 cancelled, 404 on the only saved order); `pytest -v` → 259 passed; `npm run lint` and `npm run build` pass (2026-11-25).
-  - Ordering and payment: [F1 entries and the pytest result at the time]
+  - Ordering and payment: F1-N, F1-R, F1-B, F1-A, M1; on 2026-12-03 the F1 tests passed (F1-N 3, F1-B 5, F1-A 20; `test_orders.py` and `test_customer_token.py` 41 passed; full suite 354 passed) and M1 passed in the browser.
+  - Quantity on the menu: QA-M passed in the browser; `pytest -q` → 354 passed; `npm run lint` (0 errors, 1 existing warning in `DrinkCup.jsx`) and `npm run build` pass (2026-12-03).
+  - Faster refresh: RF-M and MO-R rerun with 2 s and passed in the browser; `pytest -q` → 354 passed; `npm run lint` and `npm run build` pass (2026-12-03).
 
 ### Waranyu Chunhachatcharachai
 - My technical contribution:
@@ -397,7 +416,8 @@ Setup for every automated check: a fresh test database with the menu and the tes
 - Tools used:
   - Waranyu Chunhachatcharachai: Claude Code (model Claude Opus 5.5).
   - Natthakul Yikusung: Claude Code (model Claude Opus 5.5).
-  - [other members: add the tools you used]
+  - Pakawun Jindawat: Claude Code (model Claude Opus 5.5), step 23.
+  - Chaiyanun Sakulsaowapakkul: Claude Code (model Claude Opus 5.5).
 - How they helped (across the project):
   - Planning: the AI suggested the first plan (order states and flow, prices and totals only from the server, a daily queue number in Bangkok time, a shop login and a separate customer token); the team kept, changed or dropped each part (see PLAN.md "Plan review"), for example the real shop menu instead of a placeholder, no price formulas, and a 3-minute login block instead of 5.
   - Plan before code: for each step the AI read the repository and proposed a plan, which the member approved or changed before any code was written (AGENTS.md). This caught problems early, for example a brief that didn't match the repository (order history), or that "Can't make" without a reason would change existing tests (step 22).
@@ -407,10 +427,12 @@ Setup for every automated check: a fresh test database with the menu and the tes
 - One problem: during step 22, a local `uvicorn --reload` server restarted when the AI edited `main.py` and upgraded that member's local `geta.db` (new columns; old cancelled orders became PENDING). No orders were lost; the AI found the cause and reported it.
 
 ## User feedback
-- User role: [intended user or clearly identified proxy]
-- Task attempted: [realistic task]
-- Observation: [what happened during usage]
-- Response: [change made, or reason no change was needed]
+- User role: A friend acting as a stand-in for two kinds of user: a customer (not on the team, and had not seen the app before), and shop staff using the local test account.
+- Task attempted:
+  - As a customer: ordered a drink without logging in. They picked a drink and its options on the menu, changed the amount with − / +, placed the order, paid with the simulated payment, and followed the order's status on "Your orders".
+  - As staff: logged in to the staff pages, found the new order in the queue, and moved it through Start, Done and Collected, then checked that it showed up in order history.
+- Observation: they finished both tasks without help and hit no errors. On the customer side, the total came from the server and matched the items they chose. On the staff side, each status change showed up straight away in the queue and on the customer's order page. They didn't report anything confusing.
+- Response: no change was needed. The tester reported no problems in either role, and the behaviour matched the expected outcomes in this file.
 
 ## Checkpoint update
 
@@ -426,7 +448,7 @@ Setup for every automated check: a fresh test database with the menu and the tes
   - switching the drink back on → ordering and paying work again;
   - orders already paid that contain the drink are not changed;
   - switching without a staff login → 401; an unknown drink → 404; a value other than true / false is rejected; nothing changes after any rejection.
-- Status: done. Prevent: step 18, merged in PR #17 (2026-11-29). Handle: step 22 (branch feat/refund).
+- Status: done. Prevent: step 18, merged in PR #17 (2026-11-29). Handle: step 22, merged in PR #19 (2026-11-30).
 - Result:
   ```mermaid
   flowchart LR
@@ -441,7 +463,20 @@ Setup for every automated check: a fresh test database with the menu and the tes
   - Handle (step 22, Waranyu Chunhachatcharachai, 2026-11-30): RF-N, RF-R, RF-B and RF-A passed (61 tests in `backend/tests/staff/test_refund.py`, 354 in total), and RF-M passed in the browser on a phone and a laptop. Can't make now needs a reason (missing or unknown → 400, nothing changes) and records it with refund PENDING; Mark refunded → REFUNDED with refunded_at, once only (a second press, or two tabs at once → 409); the customer's order shows its own reason and refund status, never another order's, and the menu shows "Refund pending" until the refund is marked; databases from before step 22 gain the columns with every order kept, and old cancelled orders become "Refund pending".
 
 ## Final status
-- What works: [completed behaviour and links to supporting checks]
-- What remains unfinished: [behaviour and limitations]
+- What works (`pytest -q` → 354 passed, `npm run lint` and `npm run build` pass, 2026-12-03):
+  - Customer ordering without a login: menu with options, sweetness and − n + per option, pickup name, simulated payment, queue number from the server's own prices (F1-N, F1-R, F1-B, F1-A, QA-M).
+  - Order status for the customer, refreshed every 2 s, and the list of their active orders (MO-N, MO-R, MO-B, MO-A, MO-M).
+  - Staff login with an attempt limit (SL-N, SL-R, SL-B, SL-A, SL-M); the queue (refreshed every 2 s) with Start, Done, Collected and Can't make (F2-N, F2-R, F2-B, F2-A); order history by business day (OH-N, OH-R, OH-B, OH-A, OH-M).
+  - Sold-out switch (SO-N, SO-R, SO-B, SO-A, SO-M) and cancel reason with refund status (RF-N, RF-R, RF-B, RF-A, RF-M).
+  - Full walkthrough on a phone and a laptop (M1).
+- What remains unfinished:
+  - Step 19 (shop opening hours) was optional and not built; orders are accepted at any time.
+  - Step 17 was dropped: no automated test for a server restart or two payments at the same moment (protected by UNIQUE(queue_date, queue_number) and one transaction, but not tested).
+  - Start / Done / Collected with an expired session is not tested on those endpoints (F2-A); the shared `require_staff` expiry is.
+  - Payment and refunds are simulated; local use only (see README "Known limitations").
 - What user feedback revealed: [brief takeaway or link to the entry above]
-- What we would improve next: [priorities]
+- What we would improve next:
+  1. Shop opening hours (step 19), so orders can't be paid while the shop is closed.
+  2. Instant updates (Server-Sent Events or WebSockets) instead of polling every 2 s, so fewer requests are needed.
+  3. The missing tests: restart, concurrent payments, expired session on the status buttons, and frontend tests for the customer pages.
+  4. A real payment provider with real refunds, and deployment (HTTPS, production database and CORS).

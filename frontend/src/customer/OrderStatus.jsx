@@ -9,7 +9,8 @@ import { BackToMenu, Cup, Logo, PAGE } from '../shared/ui.jsx'
 const STEPS = ['Paid', 'Making', 'Ready', 'Collected']
 // Which step is the "current" one for each status (it and the steps before it are done).
 const STEP_INDEX = { PAID: 0, PREPARING: 1, READY: 2, COLLECTED: 3 }
-const POLL_MS = 5000
+// 2 s (was 5 s until 2026-12-03): the customer sees Making / Ready soon after staff press the button.
+const POLL_MS = 2000
 // The mascot's pose and speech bubble for each status. A status not listed here has no mascot.
 const MASCOT = {
   PAID: { pose: 'hello', bubble: "You're in the queue!" },
@@ -379,7 +380,7 @@ export default function OrderStatus({ token }) {
   }, [state, finished, token])
 
   // The customer's other saved orders, only for "your order #n" in the orders-ahead text. Loaded
-  // when the page opens and again whenever the count ahead changes (no 30 s refresh): one of their
+  // when the page opens and again whenever the count ahead changes (no regular refresh): one of their
   // own orders leaving the queue always changes that count.
   const { orders: others } = useSavedOrders(token, order?.orders_ahead, { poll: false })
 

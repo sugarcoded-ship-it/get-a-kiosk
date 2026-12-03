@@ -27,7 +27,7 @@ function lineKey(line) {
 }
 
 // ---------- Screen 1: menu ----------
-function MenuScreen({ menu, cart, onPick, onViewOrder }) {
+function MenuScreen({ menu, cart, onPick, onQuantity, onViewOrder }) {
   // This browser's unfinished orders, and its cancelled orders with a refund pending (step 22).
   const { orders: active, refunds, loaded } = useSavedOrders()
   const categories = [...new Set(menu.map((d) => d.category))]
@@ -35,13 +35,6 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
   const shown = category === 'All' ? menu : menu.filter((d) => d.category === category)
   const count = cart.reduce((n, l) => n + l.quantity, 0)
   const total = cart.reduce((sum, l) => sum + l.variant.price_baht * l.quantity, 0)
-
-  function badgeFor(drink) {
-    const lines = cart.filter((l) => l.drink.id === drink.id)
-    if (lines.length === 0) return null
-    if (lines.length === 1) return `${variantLabel(lines[0].variant)} × ${lines[0].quantity}`
-    return `${lines.reduce((n, l) => n + l.quantity, 0)} in order`
-  }
 
   return (
     <div className={MENU_LAYOUT}>
@@ -61,7 +54,7 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
       <p className="mt-2 text-[#6E6257]">Order now, pick up at the kiosk.</p>
 
       {/* Step 22: one notice per cancelled order whose refund is pending; it opens that order,
-          which shows the reason. It disappears once staff press Mark refunded (30 s refresh). */}
+          which shows the reason. It disappears once staff press Mark refunded (2 s refresh). */}
       {loaded && refunds.length > 0 && (
         <ul className="mt-4 space-y-2">
           {refunds.map(({ token, order }) => (
@@ -109,22 +102,27 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
       {/* key: each category's list starts at the top. px-1 / pt-1 leave room for focus outlines. */}
       <ul key={category} className={`-mx-1 mt-3 space-y-3 px-1 pb-28 pt-1 ${MENU_LIST_SCROLL}`}>
         {shown.map((drink) => {
-          const badge = badgeFor(drink)
+          // This drink's lines in the order: one per option + sweetness, each with its own − n +.
+          const lines = cart.filter((l) => l.drink.id === drink.id)
           const soldOut = !drink.available
           // Sold-out options (step 18) don't count for the "from" price or the temperature tags.
           const options = soldOut ? drink.variants : drink.variants.filter((v) => v.available)
           const temps = [...new Set(options.map((v) => v.temperature))]
           const from = Math.min(...options.map((v) => v.price_baht))
           return (
-            <li key={drink.id}>
+            <li
+              key={drink.id}
+              className={`rounded-[20px] bg-white ${
+                lines.length > 0 ? 'border-2 border-[#2B1D14]' : 'border border-[#E7DED2]'
+              }`}
+            >
+              {/* Tapping the card (or its +) opens the option screen to add another option. */}
               <button
                 type="button"
                 onClick={() => onPick(drink)}
                 disabled={soldOut}
-                aria-label={soldOut ? `${drink.name}, sold out` : undefined}
-                className={`flex w-full items-center gap-3 rounded-[20px] bg-white p-3 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                  badge ? 'border-2 border-[#2B1D14]' : 'border border-[#E7DED2]'
-                }`}
+                aria-label={soldOut ? `${drink.name}, sold out` : `Add ${drink.name}`}
+                className="flex w-full items-center gap-3 rounded-[20px] p-3 text-left disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <DrinkCup id={drink.id} name={drink.name} size={70} />
                 <div className="min-w-0 flex-1">
@@ -142,10 +140,6 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
                   <span className="shrink-0 rounded-full bg-[#E7DED2] px-3 py-2 text-sm font-bold text-[#4A4038]">
                     Sold out
                   </span>
-                ) : badge ? (
-                  <span className="shrink-0 rounded-full bg-[#2B1D14] px-3 py-2 text-sm font-bold text-white">
-                    {badge}
-                  </span>
                 ) : (
                   <span
                     aria-hidden="true"
@@ -155,6 +149,25 @@ function MenuScreen({ menu, cart, onPick, onViewOrder }) {
                   </span>
                 )}
               </button>
+              {lines.length > 0 && (
+                <ul className="mx-3 divide-y divide-[#E7DED2] border-t border-[#E7DED2]">
+                  {lines.map((l) => (
+                    <li key={lineKey(l)} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0 text-sm font-semibold">
+                        {variantLabel(l.variant)} · {l.sweetness}% sweet
+                      </span>
+                      {/* − at 1 removes the line. */}
+                      <Stepper
+                        value={l.quantity}
+                        min={0}
+                        max={MAX_QTY}
+                        label={`${drink.name} ${variantLabel(l.variant)} ${l.sweetness}% sweet`}
+                        onChange={(q) => onQuantity(l, q)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           )
         })}
@@ -441,6 +454,7 @@ export default function OrderPage() {
               setDrink(d)
               setScreen('detail')
             }}
+            onQuantity={setQuantity}
             onViewOrder={() => setScreen('order')}
           />
         )}

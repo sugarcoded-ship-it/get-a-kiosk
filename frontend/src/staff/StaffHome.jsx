@@ -7,7 +7,8 @@ import CancelReasonDialog from './CancelReasonDialog.jsx'
 // orders with the step 12 buttons. Refreshes every few seconds so new paid orders appear.
 // Any 401 calls onUnauthorized() to go back to the login page. No prices are shown here.
 
-const POLL_MS = 5000
+// 2 s (was 5 s until 2026-12-03): a newly paid order shows up in the queue sooner.
+const POLL_MS = 2000
 
 // One column per queue status. The server already sorts by payment time (oldest first),
 // so each column keeps that order.
